@@ -1,0 +1,41 @@
+/*
+ * Self-hosted Vazirmatn font-face definitions.
+ * Place the .woff2 files in this directory:
+ *   Vazirmatn-Regular.woff2, Vazirmatn-Medium.woff2,
+ *   Vazirmatn-Bold.woff2, Vazirmatn-Black.woff2
+ * Download from https://github.com/rastikerdar/vazirmatn (OFL license).
+ * This file is loaded at runtime via <link> in app/layout.tsx, so the
+ * build does not require the font binaries to be present.
+ */
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/vazirmatn/Vazirmatn-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/vazirmatn/Vazirmatn-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/vazirmatn/Vazirmatn-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/vazirmatn/Vazirmatn-Black.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}

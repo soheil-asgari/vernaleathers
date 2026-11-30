@@ -1,0 +1,59 @@
+import { Hero } from "@/components/home/Hero";
+import { CategoryTiles } from "@/components/home/CategoryTiles";
+import { FeaturedCarousel } from "@/components/home/FeaturedCarousel";
+import { ValueProps } from "@/components/home/ValueProps";
+import { BrandStory } from "@/components/home/BrandStory";
+import { Testimonials } from "@/components/home/Testimonials";
+import { GalleryStrip } from "@/components/home/GalleryStrip";
+import { NewsletterCta } from "@/components/home/NewsletterCta";
+import { Reveal } from "@/components/home/Reveal";
+import { ProductCard } from "@/components/product/ProductCard";
+import { getFeaturedProducts, getNewArrivals } from "@/lib/queries";
+
+// Homepage reads featured/new products; ISR keeps it fast without build-time DB access.
+export const revalidate = 300;
+
+export default function HomePage() {
+  return (
+    <>
+      <Hero />
+      <CategoryTiles />
+      <FeaturedCarouselServer />
+      <ValueProps />
+      <NewArrivalsServer />
+      <BrandStory />
+      <Testimonials />
+      <GalleryStrip />
+      <NewsletterCta />
+    </>
+  );
+}
+
+async function FeaturedCarouselServer() {
+  const products = await getFeaturedProducts(8);
+  return <FeaturedCarousel products={products} />;
+}
+
+async function NewArrivalsServer() {
+  const products = await getNewArrivals(8);
+  if (products.length === 0) return null;
+  return (
+    <section className="container-site py-20 md:py-28">
+      <Reveal>
+        <div className="mb-10 text-center">
+          <p className="text-sm tracking-widest text-gold">تازه رسیده‌ها</p>
+          <h2 className="mt-2 font-display text-3xl font-bold text-foreground md:text-4xl">
+            جدیدترین محصولات
+          </h2>
+        </div>
+      </Reveal>
+      <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+        {products.slice(0, 8).map((p, i) => (
+          <Reveal key={p.id} delay={(i % 4) * 0.06}>
+            <ProductCard product={p} />
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}

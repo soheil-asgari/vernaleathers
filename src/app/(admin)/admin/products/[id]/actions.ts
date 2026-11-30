@@ -1,0 +1,228 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { revalidateStorefrontForProductChange } from "@/lib/revalidate";
+import { prisma } from "@/lib/prisma";
+import { requireAdmin, audit } from "@/lib/admin";
+import { getStorage, validateImageFile } from "@/lib/storage";
+import { sanitizeHtml } from "@/lib/sanitize";
+import { Gender } from "@/lib/constants";
+import { slugify } from "@/lib/text";
+
+export interface ProductEditorData {
+  id?: string;
+  sku: string;
+  name: string;
+  slug: string;
+  descriptionHtml: string;
+  shortDescription: string;
+  price: number;
+  compareAtPrice?: number | null;
+  gender: string;
+  categoryId: string;
+  material: string;
+  color: string;
+  dimensions: string;
+  weight?: number | null;
+  seoTitle?: string;
+  seoDescription?: string;
+  isActive: boolean;
+  isFeatured: boolean;
+  variants: { id?: string; color: string; sku: string; stock: number }[];
+  images: { id?: string; url: string; alt: string }[];
+}
+
+export interface SaveResult {
+  ok: boolean;
+  error?: string;
+  productId?: string;
+}
+
+function validate(data: ProductEditorData): string | null {
+  if (!data.name.trim()) return "نام محصول الزامی است.";
+  if (!data.sku.trim()) return "کد محصول (SKU) الزامی است.";
+  if (!data.categoryId) return "دسته‌بندی الزامی است.";
+  if (!Object.values(Gender).includes(data.gender as Gender)) return "جنسیت نامعتبر است.";
+  if (!Number.isInteger(data.price) || data.price <= 0) return "قیمت باید عددی بزرگ‌تر از صفر باشد.";
+  if (data.compareAtPrice != null && (!Number.isInteger(data.compareAtPrice) || data.compareAtPrice <= data.price)) {
+    return "قیمت قبل باید بزرگ‌تر از قیمت اصلی باشد.";
+  }
+  if (!data.shortDescription.trim()) return "توضیح کوتاه الزامی است.";
+  if (!data.descriptionHtml.trim()) return "توضیحات الزامی است.";
+  if (data.variants.length === 0) return "حداقل یک متغیر (رنگ و موجودی) لازم است.";
+  for (const v of data.variants) {
+    if (!v.color.trim() || !v.sku.trim()) return "رنگ و کد همه متغیرها الزامی است.";
+    if (!Number.isInteger(v.stock) || v.stock < 0) return "موجودی متغیر باید عددی نامنفی باشد.";
+  }
+  return null;
+}
+
+/** Create or update a product. Audited; slug auto-generated when blank. */
+export async function saveProductAction(data: ProductEditorData): Promise<SaveResult> {
+  let admin;
+  try {
+    admin = await requireAdmin();
+  } catch {
+    return { ok: false, error: "دسترسی ندارید." };
+  }
+
+  const err = validate(data);
+  if (err) return { ok: false, error: err };
+
+  const slug = slugify(data.slug || data.name) || `product-${Date.now().toString(36)}`;
+  const description = sanitizeHtml(data.descriptionHtml);
+
+  try {
+    let productId: string;
+    if (data.id) {
+      const before = await prisma.product.findUnique({ where: { id: data.id } });
+      if (!before) return { ok: false, error: "محصول یافت نشد." };
+      const dup = await prisma.product.findFirst({ where: { slug, id: { not: data.id } } });
+      if (dup) return { ok: false, error: "اسلاگ تکراری است." };
+      const updated = await prisma.product.update({
+        where: { id: data.id },
+        data: {
+          sku: data.sku.trim().toUpperCase(),
+          name: data.name.trim(),
+          slug,
+          description,
+          shortDescription: data.shortDescription.trim(),
+          price: data.price,
+          compareAtPrice: data.compareAtPrice ?? null,
+          gender: data.gender,
+          categoryId: data.categoryId,
+          material: data.material.trim(),
+          color: data.color.trim(),
+          dimensions: data.dimensions.trim(),
+          weight: data.weight ?? null,
+          seoTitle: data.seoTitle?.trim() || null,
+          seoDescription: data.seoDescription?.trim() || null,
+          isActive: data.isActive,
+          isFeatured: data.isFeatured,
+        },
+      });
+      productId = updated.id;
+      await audit(admin.id, "UPDATE", "Product", productId, {
+        before: { name: before.name, price: before.price, isActive: before.isActive },
+        after: { name: data.name, price: data.price, isActive: data.isActive },
+      });
+    } else {
+      const dupSku = await prisma.product.findUnique({ where: { sku: data.sku.trim().toUpperCase() } });
+      if (dupSku) return { ok: false, error: "کد محصول تکراری است." };
+      const dup = await prisma.product.findUnique({ where: { slug } });
+      if (dup) return { ok: false, error: "اسلاگ تکراری است." };
+      const created = await prisma.product.create({
+        data: {
+          sku: data.sku.trim().toUpperCase(),
+          name: data.name.trim(),
+          slug,
+          description,
+          shortDescription: data.shortDescription.trim(),
+          price: data.price,
+          compareAtPrice: data.compareAtPrice ?? null,
+          gender: data.gender,
+          categoryId: data.categoryId,
+          material: data.material.trim(),
+          color: data.color.trim(),
+          dimensions: data.dimensions.trim(),
+          weight: data.weight ?? null,
+          seoTitle: data.seoTitle?.trim() || null,
+          seoDescription: data.seoDescription?.trim() || null,
+          isActive: data.isActive,
+          isFeatured: data.isFeatured,
+        },
+      });
+      productId = created.id;
+      await audit(admin.id, "CREATE", "Product", productId, { name: data.name, sku: data.sku });
+    }
+
+    // Sync variants: keep existing (by id), create new, delete removed.
+    const existingVariants = await prisma.productVariant.findMany({ where: { productId }, select: { id: true } });
+    const keepIds = new Set(data.variants.filter((v) => v.id).map((v) => v.id!));
+    for (const ev of existingVariants) {
+      if (!keepIds.has(ev.id)) await prisma.productVariant.delete({ where: { id: ev.id } });
+    }
+    for (const v of data.variants) {
+      if (v.id) {
+        await prisma.productVariant.update({ where: { id: v.id }, data: { color: v.color, sku: v.sku.toUpperCase(), stock: v.stock } });
+      } else {
+        await prisma.productVariant.create({ data: { productId, color: v.color, sku: v.sku.toUpperCase(), stock: v.stock } });
+      }
+    }
+
+    // Sync images (url list in order → sortOrder).
+    const existingImages = await prisma.productImage.findMany({ where: { productId }, select: { id: true, url: true } });
+    const keepUrls = new Set(data.images.map((i) => i.url));
+    for (const img of existingImages) {
+      if (!keepUrls.has(img.url)) await prisma.productImage.delete({ where: { id: img.id } });
+    }
+    for (let i = 0; i < data.images.length; i++) {
+      const img = data.images[i];
+      const existing = existingImages.find((e) => e.url === img.url);
+      if (existing) {
+        await prisma.productImage.update({ where: { id: existing.id }, data: { alt: img.alt || data.name, sortOrder: i } });
+      } else {
+        await prisma.productImage.create({ data: { productId, url: img.url, alt: img.alt || data.name, sortOrder: i } });
+      }
+    }
+
+    revalidatePath("/admin/products");
+    revalidateStorefrontForProductChange(slug);
+    return { ok: true, productId };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error && e.message.includes("Unique") ? "کد محصول یا اسلاگ تکراری است." : "ذخیره محصول ناموفق بود." };
+  }
+}
+
+export interface ActionResult {
+  ok: boolean;
+  error?: string;
+}
+
+/** Best-effort removal of an image object from storage when dropped in the editor. */
+export async function deleteProductImageByUrlAction(
+  productId: string | undefined,
+  url: string
+): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+  } catch {
+    return { ok: false, error: "دسترسی ندارید." };
+  }
+  if (productId) {
+    await prisma.productImage.deleteMany({ where: { productId, url } });
+  }
+  if (url.startsWith("/uploads/")) {
+    const { getStorage } = await import("@/lib/storage");
+    await getStorage().remove(url);
+  }
+  revalidatePath("/admin/products");
+  return { ok: true };
+}
+
+export interface UploadResult {
+  ok: boolean;
+  error?: string;
+  urls?: string[];
+}
+
+/** Upload product images via the storage abstraction. */
+export async function uploadProductImagesAction(formData: FormData): Promise<UploadResult> {
+  try {
+    await requireAdmin();
+  } catch {
+    return { ok: false, error: "دسترسی ندارید." };
+  }
+  const files = formData.getAll("files").filter((f): f is File => f instanceof File);
+  if (files.length === 0) return { ok: false, error: "فایلی انتخاب نشده است." };
+
+  const storage = getStorage();
+  const urls: string[] = [];
+  for (const file of files.slice(0, 10)) {
+    const vErr = validateImageFile(file.name, file.type, file.size);
+    if (vErr) return { ok: false, error: vErr };
+    const buffer = Buffer.from(await file.arrayBuffer());
+    urls.push(await storage.save(buffer, file.name, file.type));
+  }
+  return { ok: true, urls };
+}

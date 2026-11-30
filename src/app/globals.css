@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #0b0b0b;
+  --surface: #151515;
+  --elevated: #1e1e1e;
+  --gold: #c9a24b;
+  --gold-light: #e6c877;
+  --gold-dark: #8a6d2b;
+  --foreground: #f5f1e8;
+  --muted: #9a9a9a;
+}
+
+@layer base {
+  html {
+    @apply bg-background text-foreground antialiased;
+  }
+  body {
+    @apply font-sans;
+  }
+  ::selection {
+    @apply bg-gold text-background;
+  }
+  :focus-visible {
+    outline: 2px solid var(--gold-light);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .container-site {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  .visually-hidden {
+    @apply absolute h-px w-px overflow-hidden whitespace-nowrap border-0 p-0;
+    clip: rect(0 0 0 0);
+  }
+}

@@ -1,0 +1,42 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback } from "react";
+import { ArrowUpDown } from "lucide-react";
+import { SORT_LABELS, type SortKey } from "@/lib/catalog";
+import { buildCatalogQuery } from "@/lib/catalogParams";
+
+const order: SortKey[] = ["newest", "popular", "bestselling", "cheapest", "expensive"];
+
+export function SortSelect() {
+  const router = useRouter();
+  const sp = useSearchParams();
+  const current = (sp.get("sort") as SortKey) || "newest";
+
+  const onChange = useCallback(
+    (sort: SortKey) => {
+      const qs = buildCatalogQuery(new URLSearchParams(sp.toString()), { sort, page: 1 });
+      router.push(qs ? `?${qs}` : "?", { scroll: false });
+    },
+    [router, sp]
+  );
+
+  return (
+    <label className="flex items-center gap-2 text-sm text-muted">
+      <ArrowUpDown size={16} className="text-gold" aria-hidden />
+      <span className="sr-only">مرتب‌سازی</span>
+      <select
+        value={current}
+        onChange={(e) => onChange(e.target.value as SortKey)}
+        className="cursor-pointer rounded-lg border border-elevated bg-surface px-3 py-2 text-sm text-foreground focus:border-gold focus:outline-none"
+        aria-label="مرتب‌سازی محصولات"
+      >
+        {order.map((key) => (
+          <option key={key} value={key} className="bg-surface">
+            {SORT_LABELS[key]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

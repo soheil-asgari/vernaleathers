@@ -1,0 +1,269 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { Menu, Search, ShoppingBag, User, ChevronDown } from "lucide-react";
+import { Drawer } from "@/components/ui/Drawer";
+import { SearchOverlay } from "@/components/layout/SearchOverlay";
+import { MiniCart } from "@/components/cart/MiniCart";
+import { cn } from "@/lib/cn";
+
+export interface NavCategoryGroup {
+  name: string;
+  slug: string;
+  children: { name: string; slug: string }[];
+}
+
+export function Header({
+  categoryGroups,
+  signedIn,
+  userName,
+}: {
+  categoryGroups: NavCategoryGroup[];
+  signedIn: boolean;
+  userName?: string | null;
+}) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
+  const [openMega, setOpenMega] = useState<string | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    setMobileOpen(false);
+    setSearchOpen(false);
+    setOpenMega(null);
+  }, [pathname]);
+
+  // Cart count: guests read localStorage; signed-in users fetch /api/cart.
+  useEffect(() => {
+    const readLocal = () => {
+      try {
+        const items = JSON.parse(localStorage.getItem("cart") ?? "[]");
+        setCartCount(items.reduce((s: number, i: { quantity: number }) => s + (i.quantity ?? 1), 0));
+      } catch {
+        setCartCount(0);
+      }
+    };
+    if (!signedIn) {
+      readLocal();
+      window.addEventListener("cart:changed", readLocal);
+      window.addEventListener("storage", readLocal);
+      return () => {
+        window.removeEventListener("cart:changed", readLocal);
+        window.removeEventListener("storage", readLocal);
+      };
+    }
+    let alive = true;
+    fetch("/api/cart")
+      .then((r) => r.json())
+      .then((d) => {
+        if (alive && Array.isArray(d.lines)) {
+          setCartCount(d.lines.reduce((s: number, i: { quantity: number }) => s + (i.quantity ?? 1), 0));
+        }
+      })
+      .catch(() => {});
+    const handler = () => {
+      fetch("/api/cart")
+        .then((r) => r.json())
+        .then((d) => {
+          if (alive && Array.isArray(d.lines)) {
+            setCartCount(d.lines.reduce((s: number, i: { quantity: number }) => s + (i.quantity ?? 1), 0));
+          }
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("cart:server-changed", handler);
+    return () => {
+      alive = false;
+      window.removeEventListener("cart:server-changed", handler);
+    };
+  }, [signedIn, pathname]);
+
+  const openMegaMenu = (slug: string) => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setOpenMega(slug);
+  };
+  const scheduleClose = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setOpenMega(null), 150);
+  };
+
+  const iconBtn =
+    "relative flex h-10 w-10 items-center justify-center rounded-full text-foreground transition-colors hover:text-gold";
+
+  const navLink = "text-sm text-foreground/90 transition-colors hover:text-gold";
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 border-b border-elevated/60 bg-background/90 backdrop-blur">
+        <div className="container-site flex h-16 items-center justify-between gap-4">
+          {/* Mobile hamburger */}
+          <button
+            className={cn(iconBtn, "md:hidden")}
+            onClick={() => setMobileOpen(true)}
+            aria-label="باز کردن منو"
+          >
+            <Menu size={22} aria-hidden />
+          </button>
+
+          {/* Logo */}
+          <Link href="/" className="font-display text-2xl font-bold tracking-wide text-gold-light" aria-label="ورنا — صفحه اصلی">
+            ورنا
+          </Link>
+
+          {/* Desktop nav */}
+          <nav className="hidden items-center gap-8 md:flex" aria-label="منوی اصلی">
+            {categoryGroups.map((group) => (
+              <div
+                key={group.slug}
+                className="relative"
+                onMouseEnter={() => openMegaMenu(group.slug)}
+                onMouseLeave={scheduleClose}
+              >
+                <Link href={`/${group.slug}`} className={cn(navLink, "flex items-center gap-1")}>
+                  {group.name}
+                  <ChevronDown size={14} className={cn("transition-transform", openMega === group.slug && "rotate-180")} aria-hidden />
+                </Link>
+              </div>
+            ))}
+            <Link href="/products" className={navLink}>همه محصولات</Link>
+            <Link href="/about" className={navLink}>درباره ما</Link>
+            <Link href="/contact" className={navLink}>تماس با ما</Link>
+          </nav>
+
+          {/* Actions */}
+          <div className="flex items-center gap-1">
+            <button className={iconBtn} onClick={() => setSearchOpen(true)} aria-label="جستجو">
+              <Search size={20} aria-hidden />
+            </button>
+            <Link
+              href={signedIn ? "/account" : "/auth/login"}
+              className={cn(iconBtn, "hidden sm:flex")}
+              aria-label={signedIn ? `حساب کاربری ${userName ?? ""}` : "ورود به حساب"}
+            >
+              <User size={20} aria-hidden />
+            </Link>
+            <button
+              className={iconBtn}
+              onClick={() => setCartOpen(true)}
+              aria-label={`سبد خرید${cartCount > 0 ? `، ${cartCount} کالا` : ""}`}
+            >
+              <ShoppingBag size={20} aria-hidden />
+              <AnimatePresence>
+                {cartCount > 0 && (
+                  <motion.span
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    exit={{ scale: 0 }}
+                    className="absolute -top-0.5 left-0 flex h-5 w-5 items-center justify-center rounded-full bg-gold text-xs font-bold text-background"
+                  >
+                    {new Intl.NumberFormat("fa-IR").format(cartCount)}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
+          </div>
+        </div>
+
+        {/* Mega menu */}
+        <AnimatePresence>
+          {openMega && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18 }}
+              className="absolute inset-x-0 top-full hidden border-b border-elevated bg-elevated/95 backdrop-blur md:block"
+              onMouseEnter={() => openMegaMenu(openMega)}
+              onMouseLeave={scheduleClose}
+            >
+              <div className="container-site grid grid-cols-4 gap-8 py-8">
+                {categoryGroups
+                  .filter((g) => g.slug === openMega)
+                  .map((group) => (
+                    <div key={group.slug} className="col-span-2">
+                      <p className="mb-4 font-display text-lg text-gold-light">{group.name}</p>
+                      <ul className="grid grid-cols-2 gap-3">
+                        {group.children.map((child) => (
+                          <li key={child.slug}>
+                            <Link
+                              href={`/category/${child.slug}`}
+                              className="text-sm text-foreground/80 transition-colors hover:text-gold"
+                            >
+                              {child.name}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                      <Link
+                        href={`/${group.slug}`}
+                        className="mt-6 inline-block text-sm text-gold underline-offset-4 hover:underline"
+                      >
+                        مشاهده همه {group.name}
+                      </Link>
+                    </div>
+                  ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </header>
+
+      {/* Mobile drawer */}
+      <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)} title="منو">
+        <nav className="flex flex-col gap-1" aria-label="منوی موبایل">
+          {categoryGroups.map((group) => (
+            <details key={group.slug} className="border-b border-elevated py-2">
+              <summary className="cursor-pointer py-2 text-foreground hover:text-gold">
+                {group.name}
+              </summary>
+              <ul className="flex flex-col gap-1 pb-2 pr-4">
+                {group.children.map((child) => (
+                  <li key={child.slug}>
+                    <Link href={`/category/${child.slug}`} className="py-1 text-sm text-muted hover:text-gold">
+                      {child.name}
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <Link href={`/${group.slug}`} className="py-1 text-sm text-gold">
+                    همه {group.name}
+                  </Link>
+                </li>
+              </ul>
+            </details>
+          ))}
+          <Link href="/products" className="border-b border-elevated py-3 text-foreground hover:text-gold">
+            همه محصولات
+          </Link>
+          <Link href="/about" className="border-b border-elevated py-3 text-foreground hover:text-gold">
+            درباره ما
+          </Link>
+          <Link href="/contact" className="border-b border-elevated py-3 text-foreground hover:text-gold">
+            تماس با ما
+          </Link>
+          <Link
+            href={signedIn ? "/account" : "/auth/login"}
+            className="border-b border-elevated py-3 text-foreground hover:text-gold"
+          >
+            حساب کاربری
+          </Link>
+        </nav>
+      </Drawer>
+
+      {/* Search overlay */}
+      <AnimatePresence>
+        {searchOpen && <SearchOverlay onClose={() => setSearchOpen(false)} />}
+      </AnimatePresence>
+
+      {/* Mini cart */}
+      <MiniCart open={cartOpen} onClose={() => setCartOpen(false)} signedIn={signedIn} />
+    </>
+  );
+}
+

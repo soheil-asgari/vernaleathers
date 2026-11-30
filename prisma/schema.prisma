@@ -1,0 +1,258 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Note: Enum-like fields are String with app-level constants in
+// src/lib/constants.ts (kept for import/export compatibility).
+
+model User {
+  id                 String   @id @default(cuid())
+  name               String
+  phone              String   @unique
+  email              String?  @unique
+  passwordHash       String?
+  role               String   @default("CUSTOMER") // Role
+  mustChangePassword Boolean  @default(false) // force initial admin password change
+  createdAt          DateTime @default(now())
+
+  addresses  Address[]
+  orders     Order[]
+  carts      Cart[]
+  otpCodes   OtpCode[]
+  importLogs ImportLog[]
+  auditLogs  AuditLog[]
+  orderEvents  OrderEvent[]
+  stockAdjustments StockAdjustment[]
+}
+
+// Pending OTP: stored separately so unregistered phones can also log in.
+model OtpCode {
+  id        String    @id @default(cuid())
+  phone     String
+  code      String // hashed
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User?     @relation(fields: [userId], references: [id])
+  userId    String?
+
+  @@index([phone])
+}
+
+// Editable store settings (shipping prices, thresholds, contact info).
+model Setting {
+  key   String @id
+  value String
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String
+  slug      String     @unique
+  parentId  String?
+  image     String?
+  sortOrder Int        @default(0)
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children  Category[] @relation("CategoryTree")
+  products  Product[]
+}
+
+model Product {
+  id               String   @id @default(cuid())
+  sku              String   @unique
+  name             String
+  slug             String   @unique
+  description      String
+  shortDescription String
+  price            Int // Toman, integer
+  compareAtPrice   Int?
+  gender           String // Gender: MEN | WOMEN | UNISEX
+  categoryId       String
+  category         Category @relation(fields: [categoryId], references: [id])
+  material         String
+  color            String
+  dimensions       String
+  weight           Int? // grams
+  isActive         Boolean  @default(true)
+  isFeatured       Boolean  @default(false)
+  seoTitle         String?
+  seoDescription   String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  images   ProductImage[]
+  variants ProductVariant[]
+  items    OrderItem[]
+  cartItems CartItem[]
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String
+  sortOrder Int     @default(0)
+}
+
+model ProductVariant {
+  id            String  @id @default(cuid())
+  productId     String
+  product       Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  color         String
+  sku           String  @unique
+  stock         Int     @default(0)
+  priceOverride Int?
+  cartItems     CartItem[]
+  stockAdjustments StockAdjustment[]
+}
+
+model Address {
+  id          String @id @default(cuid())
+  userId      String
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName    String
+  phone       String
+  province    String
+  city        String
+  postalCode  String
+  addressLine String
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String?
+  user      User?      @relation(fields: [userId], references: [id])
+  createdAt DateTime   @default(now())
+  items     CartItem[]
+}
+
+model CartItem {
+  id        String         @id @default(cuid())
+  cartId    String
+  cart      Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId String?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id])
+  quantity  Int            @default(1)
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  orderNumber   String      @unique
+  userId        String?
+  user          User?       @relation(fields: [userId], references: [id])
+  status        String      @default("PENDING") // OrderStatus
+  subtotal      Int // Toman
+  shippingCost  Int         @default(0)
+  discountTotal Int         @default(0)
+  total         Int
+  addressJson   String // address snapshot (JSON)
+  discountCode  String? // applied discount code (restored if order expires)
+  expiresAt     DateTime? // stock reservation timeout; PENDING orders older than this are released
+  trackingCode  String?
+  refundedAt    DateTime?
+  createdAt     DateTime    @default(now())
+
+  items    OrderItem[]
+  payments Payment[]
+  events   OrderEvent[]
+}
+
+model OrderItem {
+  id            String  @id @default(cuid())
+  orderId       String
+  order         Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product @relation(fields: [productId], references: [id])
+  variantId     String?
+  nameSnapshot  String
+  priceSnapshot Int
+  quantity      Int
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  orderId     String
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gateway     String        @default("ZarinPal")
+  authority   String?
+  refId       String?
+  amount      Int // Toman
+  status      String        @default("PENDING") // PaymentStatus
+  cardPan     String?
+  rawResponse String? // JSON
+  createdAt   DateTime      @default(now())
+}
+
+model OrderEvent {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  adminId    String?
+  admin      User?    @relation(fields: [adminId], references: [id])
+  type       String // STATUS | NOTE | TRACKING | REFUND | SYSTEM
+  fromStatus String?
+  toStatus   String?
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([orderId])
+}
+
+// Manual stock adjustments with a reason (audit trail separate from AuditLog).
+model StockAdjustment {
+  id        String   @id @default(cuid())
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  adminId   String
+  admin     User     @relation(fields: [adminId], references: [id])
+  delta     Int
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@index([variantId])
+}
+
+model DiscountCode {
+  id        String       @id @default(cuid())
+  code      String       @unique
+  type      String       // DiscountType: PERCENT | FIXED
+  value     Int
+  minOrder  Int?
+  maxUses   Int?
+  usedCount Int          @default(0)
+  expiresAt DateTime?
+  isActive  Boolean      @default(true)
+}
+
+model ImportLog {
+  id           String   @id @default(cuid())
+  adminId      String
+  admin        User     @relation(fields: [adminId], references: [id])
+  fileName     String
+  createdCount Int      @default(0)
+  updatedCount Int      @default(0)
+  failedCount  Int      @default(0)
+  errors       String? // JSON
+  createdAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  admin     User     @relation(fields: [adminId], references: [id])
+  action    String
+  entity    String
+  entityId  String
+  diff      String? // JSON
+  createdAt DateTime @default(now())
+}
+
