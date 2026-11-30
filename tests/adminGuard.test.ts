@@ -76,7 +76,7 @@ describe("admin route coverage (static)", () => {
       else if (/\.(ts|tsx)$/.test(entry.name)) yield p;
     }
   }
-
+  // console.log("admin is conect :")
   it("every admin action/route module calls requireAdmin", () => {
     const offenders: string[] = [];
     for (const file of walk(ADMIN_DIR)) {
