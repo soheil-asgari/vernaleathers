@@ -1,0 +1,13 @@
+# Server crontab entries for verna (root).
+# Apply with: crontab -u root /var/www/verna/repo/deploy/crontab
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Release parked orders every 5 minutes (CRON_SECRET comes from the .env file)
+*/5 * * * * source /var/www/verna/shared/.env && curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CRON_SECRET" https://vernaleathers.ir/api/cron/release-orders >> /var/log/verna-cron.log 2>&1
+
+# Weekly uploads archive, keep last 4
+0 3 * * 0 cd /var/www/verna/shared && tar czf uploads-$(date +\%Y\%m\%d).tar.gz uploads && ls -1t uploads-*.tar.gz | tail -n +5 | xargs -r rm -f
+
+# Rotate logs kept by cron jobs
+0 4 * * * find /var/log -name 'verna-*.log' -mtime +30 -delete 2>/dev/null; true

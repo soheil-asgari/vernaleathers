@@ -11,3 +11,9 @@ next-env.d.ts
 .db
 *.db
 *.db-journal
+
+# server-only runtime artifacts
+public/uploads
+*.pem
+deploy-key*
+!deploy/

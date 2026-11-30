@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+#
+# verna deploy script — run ON THE SERVER as root or deploy.
+# Usage: sudo /var/www/verna/deploy.sh
+#
+# Flow: git pull --ff-only → npm ci → prisma generate → next build →
+#       assemble standalone release → switch "current" symlink →
+#       restart service → health check → automatic rollback on failure.
+set -euo pipefail
+
+BASE=/var/www/verna
+REPO=$BASE/repo
+RELEASES=$BASE/releases
+SHARED=$BASE/shared
+APP_USER=deploy
+SERVICE=verna
+KEEP_RELEASES=3
+NODE=/opt/node/bin
+export PATH="$NODE:$PATH"
+export NODE_OPTIONS="--max-old-space-size=1536"
+
+# NEXT_PUBLIC_* are inlined at build time from the shared .env
+set -a; source "$SHARED/.env"; set +a
+export NEXT_PUBLIC_ENV="${NEXT_PUBLIC_ENV:-staging}"
+export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://vernaleathers.ir}"
+
+fail() { echo "DEPLOY FAILED: $*" >&2; exit 1; }
+
+echo "==> 1/7 git pull --ff-only"
+cd "$REPO"
+[ -n "$(git status --porcelain)" ] && fail "repo tree is dirty — resolve manually, no auto-stash"
+git pull --ff-only || fail "not fast-forward; resolve locally and push"
+
+COMMIT=$(git rev-parse --short HEAD)
+STAMP=$(date +%Y%m%d-%H%M%S)
+NEW=$RELEASES/$STAMP-$COMMIT
+mkdir -p "$NEW"
+
+echo "==> 2/7 npm ci"
+npm ci --omit=dev=false
+
+echo "==> 3/7 prisma generate"
+npx prisma generate
+
+echo "==> 4/7 next build"
+npm run build  # "prisma generate && next build"
+
+echo "==> 5/7 assemble release $NEW"
+cp -r "$REPO/.next/standalone" "$NEW/server"
+mkdir -p "$NEW/server/.next"
+cp -r "$REPO/.next/static" "$NEW/server/.next/static"
+cp -r "$REPO/public" "$NEW/server/public"
+# uploads live outside releases; link the shared dir into the served public path
+mkdir -p "$SHARED/uploads"
+ln -sfn "$SHARED/uploads" "$NEW/server/public/uploads"
+
+chown -R "$APP_USER:$APP_USER" "$NEW"
+
+echo "==> 6/7 switch current symlink + restart"
+ln -sfn "$NEW" "$BASE/current"
+systemctl restart "$SERVICE"
+
+echo "==> 7/7 health check"
+HEALTH_URL="http://127.0.0.1:3000/api/health"
+OK=0
+for i in $(seq 1 30); do
+  sleep 2
+  CODE=$(curl -s -o /tmp/verna-health.json -w '%{http_code}' "$HEALTH_URL" || true)
+  if [ "$CODE" = "200" ] && grep -q '"status":"ok"' /tmp/verna-health.json; then
+    OK=1; break
+  fi
+  echo "  attempt $i: HTTP $CODE"
+done
+
+if [ "$OK" = "1" ]; then
+  echo "HEALTH OK: $(cat /tmp/verna-health.json)"
+  # keep last N releases
+  ls -1dt "$RELEASES"/* | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
+  echo "DEPLOY SUCCESS: $NEW"
+else
+  PREV=$(ls -1dt "$RELEASES"/* | grep -v "$NEW" | head -n 1 || true)
+  if [ -n "$PREV" ]; then
+    echo "HEALTH FAILED — rolling back to $PREV"
+    ln -sfn "$PREV" "$BASE/current"
+    systemctl restart "$SERVICE"
+    sleep 5
+    curl -s -o /dev/null -w 'rollback health: %{http_code}\n' "$HEALTH_URL"
+  else
+    echo "HEALTH FAILED and no previous release — leaving current as-is" >&2
+  fi
+  rm -rf "$NEW"
+  exit 1
+fi

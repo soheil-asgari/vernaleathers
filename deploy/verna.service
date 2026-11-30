@@ -1,0 +1,25 @@
+[Unit]
+Description=Verna leather store (Next.js standalone)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+WorkingDirectory=/var/www/verna/current/server
+EnvironmentFile=/var/www/verna/shared/.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+Environment=NODE_OPTIONS=--max-old-space-size=1536
+ExecStart=/opt/node/bin/node /var/www/verna/current/server/server.js
+Restart=always
+RestartSec=5
+# bind to loopback only — Nginx is the public face
+# hardening kept minimal per deployment stage
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

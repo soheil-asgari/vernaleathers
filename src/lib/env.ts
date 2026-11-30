@@ -36,6 +36,8 @@ const schema = z.object({
   // App
   APP_URL: z.string().url().default("http://localhost:5000"),
   NEXT_PUBLIC_SITE_URL: z.string().url().optional(),
+  // Deployment stage: staging (noindex) or production. Set at build time.
+  NEXT_PUBLIC_ENV: z.enum(["staging", "production"]).default("staging"),
 
   // Auth
   AUTH_SECRET: z.string().min(16, "AUTH_SECRET باید حداقل ۱۶ کاراکتر باشد.").optional(),
