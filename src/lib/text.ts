@@ -54,6 +54,21 @@ export function parseIntSafe(input: string): number | null {
   return price === null ? null : price;
 }
 
+/**
+ * STRICT integer parse for imported numeric fields (price, stock, weight).
+ * Accepts only digits with ٬ , ، separators/whitespace (Persian digits OK).
+ * Anything else — leading +/-/=/@, letters, formula-looking text, the
+ * exporter's apostrophe prefix left in — returns null so the row is
+ * rejected with a Persian validation error instead of silently mis-parsed.
+ */
+export function parseStrictInt(input: string): number | null {
+  const v = toEnDigits(normalizeArabicChars(input)).trim();
+  if (!/^\d[\d٬,،\s]*$/.test(v)) return null;
+  const cleaned = v.replace(/[٬,،\s]/g, "");
+  if (!cleaned) return null;
+  return parseInt(cleaned, 10);
+}
+
 /** Parse "true/false/1/0/yes/no/فعال" style booleans; null when unclear. */
 export function parseBool(input: string): boolean | null {
   const v = collapseWhitespace(normalizeArabicChars(toEnDigits(input))).toLowerCase();

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Menu, Search, ShoppingBag, User, ChevronDown } from "lucide-react";
@@ -112,8 +113,11 @@ export function Header({
           </button>
 
           {/* Logo */}
-          <Link href="/" className="font-display text-2xl font-bold tracking-wide text-gold-light" aria-label="ورنا — صفحه اصلی">
-            ورنا
+          <Link href="/" className="flex items-center" aria-label="ورنا — صفحه اصلی">
+            <Image src="/logo.jpeg" alt="لوگوی ورنا" width={40} height={40} className="h-10 w-10 rounded-full border border-gold-dark object-cover" priority />
+            <span className="font-display mr-2 hidden text-2xl font-bold tracking-wide text-gold-light sm:inline">
+              ورنا
+            </span>
           </Link>
 
           {/* Desktop nav */}

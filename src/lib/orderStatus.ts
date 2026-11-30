@@ -24,6 +24,28 @@ export function orderStatusStep(status: string): number {
   return STEPS[status] ?? 0;
 }
 
+/**
+ * Allowed order status transitions (server-side enforcement).
+ * CANCELLED/REFUNDED are terminal; refund is allowed after any paid state.
+ */
+export const ALLOWED_TRANSITIONS: Record<string, readonly string[]> = {
+  PENDING: ["PAID", "CANCELLED"],
+  PAID: ["PROCESSING", "CANCELLED", "REFUNDED"],
+  PROCESSING: ["SHIPPED", "CANCELLED", "REFUNDED"],
+  SHIPPED: ["DELIVERED", "REFUNDED"],
+  DELIVERED: ["REFUNDED"],
+  CANCELLED: [],
+  REFUNDED: [],
+};
+
+/** Whether moving an order from `from` to `to` is a valid transition. */
+export function isTransitionAllowed(from: string, to: string): boolean {
+  return ALLOWED_TRANSITIONS[from]?.includes(to) ?? false;
+}
+
+/** Statuses whose change must restore reserved stock (exactly once). */
+export const STOCK_RELEASING_STATUSES: readonly string[] = ["CANCELLED", "REFUNDED"];
+
 export const ORDER_TIMELINE = [
   { key: "PENDING", label: "ثبت سفارش" },
   { key: "PAID", label: "پرداخت" },

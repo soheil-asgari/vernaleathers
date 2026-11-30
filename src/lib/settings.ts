@@ -1,9 +1,9 @@
 import { prisma } from "./prisma";
 
 /**
- * DB-backed store settings. Editable later in the admin panel.
- * Keys: storeName, supportPhone, supportEmail, shippingStandard,
- * shippingExpress, freeShippingThreshold (amounts in Toman).
+ * DB-backed store settings. Editable in the admin panel.
+ * Amounts are in Toman. SMS config keys are kept here so providers can be
+ * swapped without redeploy; ZarinPal status is env-only (read-only in UI).
  */
 
 export interface StoreSettings {
@@ -15,6 +15,17 @@ export interface StoreSettings {
   freeShippingThreshold: number;
   /** Low-stock alert threshold (variants with stock <= this are flagged). */
   lowStockThreshold: number;
+  /** SMS: provider + origin (api key stays in env). */
+  smsProvider: string;
+  smsSenderName: string;
+  smsOrderUpdates: boolean;
+  /** Homepage content blocks. */
+  heroTitle: string;
+  heroSubtitle: string;
+  showFeatured: boolean;
+  showNewArrivals: boolean;
+  showTestimonials: boolean;
+  showGallery: boolean;
 }
 
 const DEFAULTS: StoreSettings = {
@@ -25,20 +36,42 @@ const DEFAULTS: StoreSettings = {
   shippingExpress: 120_000,
   freeShippingThreshold: 5_000_000,
   lowStockThreshold: 5,
+  smsProvider: "console",
+  smsSenderName: "Verna",
+  smsOrderUpdates: true,
+  heroTitle: "چرم طبیعی، ماندگار و اصیل",
+  heroSubtitle: "کیف‌های دست‌ساز ورنا با ضمانت اصالت چرم و ارسال سریع به سراسر کشور",
+  showFeatured: true,
+  showNewArrivals: true,
+  showTestimonials: true,
+  showGallery: true,
 };
+
+const NUMERIC_KEYS = new Set([
+  "shippingStandard",
+  "shippingExpress",
+  "freeShippingThreshold",
+  "lowStockThreshold",
+]);
+const BOOL_KEYS = new Set([
+  "smsOrderUpdates",
+  "showFeatured",
+  "showNewArrivals",
+  "showTestimonials",
+  "showGallery",
+]);
 
 export async function getSettings(): Promise<StoreSettings> {
   const rows = await prisma.setting.findMany();
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return {
-    storeName: map.storeName ?? DEFAULTS.storeName,
-    supportPhone: map.supportPhone ?? DEFAULTS.supportPhone,
-    supportEmail: map.supportEmail ?? DEFAULTS.supportEmail,
-    shippingStandard: Number(map.shippingStandard ?? DEFAULTS.shippingStandard),
-    shippingExpress: Number(map.shippingExpress ?? DEFAULTS.shippingExpress),
-    freeShippingThreshold: Number(map.freeShippingThreshold ?? DEFAULTS.freeShippingThreshold),
-    lowStockThreshold: Number(map.lowStockThreshold ?? DEFAULTS.lowStockThreshold),
-  };
+  const out = { ...DEFAULTS } as Record<string, unknown>;
+  for (const key of Object.keys(DEFAULTS)) {
+    if (!(key in map)) continue;
+    if (NUMERIC_KEYS.has(key)) out[key] = Number(map[key]);
+    else if (BOOL_KEYS.has(key)) out[key] = map[key] === "true";
+    else out[key] = map[key];
+  }
+  return out as unknown as StoreSettings;
 }
 
 export async function setSetting(key: string, value: string) {

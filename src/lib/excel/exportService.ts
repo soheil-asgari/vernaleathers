@@ -1,6 +1,20 @@
 import * as XLSX from "xlsx";
 
 /**
+ * Neutralize Excel/CSV formula injection: any cell string starting with
+ * =, +, -, @, tab or CR gets a leading apostrophe so Excel/Sheets treat it
+ * as literal text instead of a formula.
+ */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+export function escapeFormulaInjection(value: unknown): unknown {
+  if (typeof value === "string" && FORMULA_START.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
+/**
  * Build an Excel workbook buffer from rows (array of objects).
  * Chunked into sheets of at most EXCEL_SHEET_MAX_ROWS so huge exports stay
  * within serverless memory/time limits; callers stream the response.
@@ -17,7 +31,13 @@ export function buildWorkbook(rows: Record<string, unknown>[]): Buffer {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{}]), "Sheet1");
   } else {
     chunks.forEach((chunk, i) => {
-      const ws = XLSX.utils.json_to_sheet(chunk);
+      // Escape every cell string against formula injection before writing.
+      const safe = chunk.map((row) =>
+        Object.fromEntries(
+          Object.entries(row).map(([k, v]) => [k, escapeFormulaInjection(v)])
+        )
+      );
+      const ws = XLSX.utils.json_to_sheet(safe);
       XLSX.utils.book_append_sheet(wb, ws, chunks.length > 1 ? `Page${i + 1}` : "Sheet1");
     });
   }

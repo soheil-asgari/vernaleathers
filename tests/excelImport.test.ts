@@ -141,8 +141,8 @@ describe("validateRow — PRICE_STOCK mode", () => {
 
   it("errors for missing price/stock", () => {
     const v = validateRow(row({ sku: "VB-1001" }), { mode: "PRICE_STOCK", existingSkus: EXISTING });
-    expect(v.errors).toContain("قیمت (price) نامعتبر است.");
-    expect(v.errors).toContain("موجودی (stock) نامعتبر است.");
+    expect(v.errors).toContain("قیمت (price) باید عدد باشد.");
+    expect(v.errors).toContain("موجودی (stock) باید عدد باشد.");
   });
 });
 

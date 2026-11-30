@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       take: CHUNK,
       select: {
+        id: true,
         payments: { select: { status: true, refId: true } },
         orderNumber: true,
         status: true,

@@ -5,7 +5,7 @@ import { updateSettingsAction } from "@/app/(admin)/admin/settings/actions";
 import { toast } from "@/components/ui/Toast";
 import { formatPrice } from "@/lib/formatPrice";
 
-interface Settings {
+export interface SettingsFormValues {
   storeName: string;
   supportPhone: string;
   supportEmail: string;
@@ -13,15 +13,30 @@ interface Settings {
   shippingExpress: number;
   freeShippingThreshold: number;
   lowStockThreshold: number;
+  smsProvider: string;
+  smsSenderName: string;
+  smsOrderUpdates: boolean;
+  heroTitle: string;
+  heroSubtitle: string;
+  showFeatured: boolean;
+  showNewArrivals: boolean;
+  showTestimonials: boolean;
+  showGallery: boolean;
+  zarinpalStatus: string;
 }
 
-export function SettingsForm({ settings }: { settings: Settings }) {
+const field =
+  "h-10 w-full rounded-lg border border-elevated bg-elevated/60 px-3 text-sm text-foreground focus:border-gold focus:outline-none";
+const label = "mb-1 block text-xs text-muted";
+const card = "space-y-4 rounded-xl border border-elevated bg-surface p-5";
+
+export function SettingsForm({ settings }: { settings: SettingsFormValues }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   const submit = (formData: FormData) => {
     setError(null);
-    const values = {
+    const values: Record<string, string> = {
       storeName: String(formData.get("storeName") ?? "").trim(),
       supportPhone: String(formData.get("supportPhone") ?? "").trim(),
       supportEmail: String(formData.get("supportEmail") ?? "").trim(),
@@ -29,6 +44,15 @@ export function SettingsForm({ settings }: { settings: Settings }) {
       shippingExpress: String(Number(formData.get("shippingExpress") ?? 0)),
       freeShippingThreshold: String(Number(formData.get("freeShippingThreshold") ?? 0)),
       lowStockThreshold: String(Number(formData.get("lowStockThreshold") ?? 5)),
+      smsProvider: String(formData.get("smsProvider") ?? "console"),
+      smsSenderName: String(formData.get("smsSenderName") ?? "").trim(),
+      smsOrderUpdates: formData.get("smsOrderUpdates") === "on" ? "true" : "false",
+      heroTitle: String(formData.get("heroTitle") ?? "").trim(),
+      heroSubtitle: String(formData.get("heroSubtitle") ?? "").trim(),
+      showFeatured: formData.get("showFeatured") === "on" ? "true" : "false",
+      showNewArrivals: formData.get("showNewArrivals") === "on" ? "true" : "false",
+      showTestimonials: formData.get("showTestimonials") === "on" ? "true" : "false",
+      showGallery: formData.get("showGallery") === "on" ? "true" : "false",
     };
     if (!values.storeName) return setError("نام فروشگاه را وارد کنید.");
     if (!values.supportPhone) return setError("شماره پشتیبانی را وارد کنید.");
@@ -42,46 +66,108 @@ export function SettingsForm({ settings }: { settings: Settings }) {
     });
   };
 
-  const field = "h-10 w-full rounded-lg border border-elevated bg-elevated/60 px-3 text-sm text-foreground focus:border-gold focus:outline-none";
-  const label = "mb-1 block text-xs text-muted";
+  const checkbox = (name: string, labelText: string, checked: boolean) => (
+    <label className="flex items-center gap-2 text-sm text-foreground">
+      <input type="checkbox" name={name} defaultChecked={checked} className="accent-[#C9A24B]" />
+      {labelText}
+    </label>
+  );
 
   return (
-    <form action={submit} className="max-w-xl space-y-4 rounded-xl border border-elevated bg-surface p-5">
-      <div>
-        <label htmlFor="storeName" className={label}>نام فروشگاه</label>
-        <input id="storeName" name="storeName" defaultValue={settings.storeName} className={field} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+    <form action={submit} className="max-w-2xl space-y-6">
+      {/* Store info */}
+      <section className={card}>
+        <h2 className="text-sm font-bold text-gold">اطلاعات فروشگاه</h2>
         <div>
-          <label htmlFor="supportPhone" className={label}>تلفن پشتیبانی</label>
-          <input id="supportPhone" name="supportPhone" defaultValue={settings.supportPhone} className={field} dir="ltr" />
+          <label htmlFor="storeName" className={label}>نام فروشگاه</label>
+          <input id="storeName" name="storeName" defaultValue={settings.storeName} className={field} />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="supportPhone" className={label}>تلفن پشتیبانی</label>
+            <input id="supportPhone" name="supportPhone" defaultValue={settings.supportPhone} className={field} dir="ltr" />
+          </div>
+          <div>
+            <label htmlFor="supportEmail" className={label}>ایمیل پشتیبانی</label>
+            <input id="supportEmail" name="supportEmail" defaultValue={settings.supportEmail} className={field} dir="ltr" />
+          </div>
+        </div>
+      </section>
+
+      {/* Shipping */}
+      <section className={card}>
+        <h2 className="text-sm font-bold text-gold">قوانین ارسال</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="shippingStandard" className={label}>ارسال عادی (تومان)</label>
+            <input id="shippingStandard" name="shippingStandard" type="number" min={0} defaultValue={settings.shippingStandard} className={field} dir="ltr" />
+            <p className="mt-1 text-[11px] text-muted">فعلی: {formatPrice(settings.shippingStandard)}</p>
+          </div>
+          <div>
+            <label htmlFor="shippingExpress" className={label}>ارسال اکسپرس (تومان)</label>
+            <input id="shippingExpress" name="shippingExpress" type="number" min={0} defaultValue={settings.shippingExpress} className={field} dir="ltr" />
+            <p className="mt-1 text-[11px] text-muted">فعلی: {formatPrice(settings.shippingExpress)}</p>
+          </div>
+          <div>
+            <label htmlFor="freeShippingThreshold" className={label}>سقف ارسال رایگان (تومان)</label>
+            <input id="freeShippingThreshold" name="freeShippingThreshold" type="number" min={0} defaultValue={settings.freeShippingThreshold} className={field} dir="ltr" />
+            <p className="mt-1 text-[11px] text-muted">فعلی: {formatPrice(settings.freeShippingThreshold)}</p>
+          </div>
         </div>
         <div>
-          <label htmlFor="supportEmail" className={label}>ایمیل پشتیبانی</label>
-          <input id="supportEmail" name="supportEmail" defaultValue={settings.supportEmail} className={field} dir="ltr" />
+          <label htmlFor="lowStockThreshold" className={label}>حد هشدار موجودی کم</label>
+          <input id="lowStockThreshold" name="lowStockThreshold" type="number" min={0} defaultValue={settings.lowStockThreshold} className={`${field} w-32`} dir="ltr" />
         </div>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      </section>
+
+      {/* SMS */}
+      <section className={card}>
+        <h2 className="text-sm font-bold text-gold">پیامک</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="smsProvider" className={label}>سرویس‌دهنده</label>
+            <select id="smsProvider" name="smsProvider" defaultValue={settings.smsProvider} className={field}>
+              <option value="console">کنسول (توسعه)</option>
+              <option value="kavenegar">کاوه‌نگار</option>
+              <option value="smsir">SMS.ir</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="smsSenderName" className={label}>نام فرستنده</label>
+            <input id="smsSenderName" name="smsSenderName" defaultValue={settings.smsSenderName} className={field} dir="ltr" />
+          </div>
+        </div>
+        {checkbox("smsOrderUpdates", "ارسال پیامک تغییر وضعیت سفارش", settings.smsOrderUpdates)}
+        <p className="text-[11px] text-muted">کلید API سرویس پیامک از متغیرهای محیطی خوانده می‌شود و در این فرم ذخیره نمی‌شود.</p>
+      </section>
+
+      {/* ZarinPal (read-only env status) */}
+      <section className={card}>
+        <h2 className="text-sm font-bold text-gold">درگاه پرداخت زرین‌پال</h2>
+        <p className="text-sm">
+          وضعیت: <span className={settings.zarinpalStatus === "متصل" ? "text-emerald-400" : "text-amber-400"}>{settings.zarinpalStatus}</span>
+        </p>
+        <p className="text-[11px] text-muted">مرچنت‌کد زرین‌پال فقط از طریق متغیر محیطی ZARINPAL_MERCHANT_ID تنظیم می‌شود و از پنل قابل تغییر نیست.</p>
+      </section>
+
+      {/* Homepage blocks */}
+      <section className={card}>
+        <h2 className="text-sm font-bold text-gold">محتوای صفحه اصلی</h2>
         <div>
-          <label htmlFor="shippingStandard" className={label}>ارسال عادی (تومان)</label>
-          <input id="shippingStandard" name="shippingStandard" type="number" min={0} defaultValue={settings.shippingStandard} className={field} dir="ltr" />
-          <p className="mt-1 text-[11px] text-muted">فعلی: {formatPrice(settings.shippingStandard)}</p>
+          <label htmlFor="heroTitle" className={label}>تیتر اصلی (Hero)</label>
+          <input id="heroTitle" name="heroTitle" defaultValue={settings.heroTitle} className={field} />
         </div>
         <div>
-          <label htmlFor="shippingExpress" className={label}>ارسال اکسپرس (تومان)</label>
-          <input id="shippingExpress" name="shippingExpress" type="number" min={0} defaultValue={settings.shippingExpress} className={field} dir="ltr" />
-          <p className="mt-1 text-[11px] text-muted">فعلی: {formatPrice(settings.shippingExpress)}</p>
+          <label htmlFor="heroSubtitle" className={label}>زیرتیتر (Hero)</label>
+          <textarea id="heroSubtitle" name="heroSubtitle" defaultValue={settings.heroSubtitle} rows={2} className="w-full rounded-lg border border-elevated bg-elevated/60 p-3 text-sm text-foreground focus:border-gold focus:outline-none" />
         </div>
-        <div>
-          <label htmlFor="freeShippingThreshold" className={label}>سقف ارسال رایگان (تومان)</label>
-          <input id="freeShippingThreshold" name="freeShippingThreshold" type="number" min={0} defaultValue={settings.freeShippingThreshold} className={field} dir="ltr" />
-          <p className="mt-1 text-[11px] text-muted">فعلی: {formatPrice(settings.freeShippingThreshold)}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {checkbox("showFeatured", "نمایش بخش «منتخب فروشگاه»", settings.showFeatured)}
+          {checkbox("showNewArrivals", "نمایش بخش «تازه رسیده‌ها»", settings.showNewArrivals)}
+          {checkbox("showTestimonials", "نمایش نظرات مشتریان", settings.showTestimonials)}
+          {checkbox("showGallery", "نمایش گالری تصاویر", settings.showGallery)}
         </div>
-      </div>
-      <div>
-        <label htmlFor="lowStockThreshold" className={label}>حد هشدار موجودی کم</label>
-        <input id="lowStockThreshold" name="lowStockThreshold" type="number" min={0} defaultValue={settings.lowStockThreshold} className={`${field} w-32`} dir="ltr" />
-      </div>
+      </section>
 
       {error && <p className="text-sm text-red-500" role="alert">{error}</p>}
 

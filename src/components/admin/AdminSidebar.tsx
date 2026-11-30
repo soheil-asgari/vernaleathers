@@ -14,6 +14,7 @@ import {
   TicketPercent,
   BarChart3,
   FileSpreadsheet,
+  ShieldCheck,
   Settings,
   ChevronLeft,
 } from "lucide-react";
@@ -35,6 +36,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/discounts", label: "تخفیف‌ها", icon: TicketPercent },
   { href: "/admin/reports", label: "گزارش‌ها", icon: BarChart3 },
   { href: "/admin/import", label: "ورود اطلاعات از اکسل", icon: FileSpreadsheet },
+  { href: "/admin/admins", label: "مدیران", icon: ShieldCheck },
   { href: "/admin/settings", label: "تنظیمات", icon: Settings },
 ];
 

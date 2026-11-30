@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Phone, Mail, MapPin, ShieldCheck } from "lucide-react";
 import { NewsletterForm } from "./NewsletterForm";
 
@@ -22,7 +23,10 @@ export function Footer() {
       <div className="container-site grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-4">
         {/* About */}
         <div>
-          <p className="font-display text-2xl font-bold text-gold-light">ورنا</p>
+          <div className="flex items-center gap-3">
+            <Image src="/logo.jpeg" alt="لوگوی ورنا" width={44} height={44} className="h-11 w-11 rounded-full border border-gold-dark object-cover" />
+            <p className="font-display text-2xl font-bold text-gold-light">ورنا</p>
+          </div>
           <p className="mt-4 text-sm leading-7 text-muted">
             ورنا، خانه کیف‌های چرم طبیعی؛ هر کیف با دست دوخته می‌شود و از
             بهترین چرم گاوی تولید می‌گردد تا سال‌ها همراه شما باشد.

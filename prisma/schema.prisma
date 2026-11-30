@@ -150,6 +150,9 @@ model Order {
   userId        String?
   user          User?       @relation(fields: [userId], references: [id])
   status        String      @default("PENDING") // OrderStatus
+
+  @@index([status, createdAt])
+  @@index([userId])
   subtotal      Int // Toman
   shippingCost  Int         @default(0)
   discountTotal Int         @default(0)
@@ -176,6 +179,8 @@ model OrderItem {
   nameSnapshot  String
   priceSnapshot Int
   quantity      Int
+
+  @@index([productId])
 }
 
 model Payment {
@@ -189,7 +194,9 @@ model Payment {
   status      String        @default("PENDING") // PaymentStatus
   cardPan     String?
   rawResponse String? // JSON
-  createdAt   DateTime      @default(now())
+  createdAt   DateTime  @default(now())
+
+  @@index([status, createdAt])
 }
 
 model OrderEvent {

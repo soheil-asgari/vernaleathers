@@ -21,12 +21,30 @@ export interface PreviewResult {
   errorCount: number;
 }
 
-/** Parse an uploaded workbook buffer into raw rows. */
+/** Parse an uploaded workbook buffer into raw rows (formula-injection safe). */
 export function parseWorkbook(buffer: Buffer): ReturnType<typeof parseSheetMatrix> {
   const wb = XLSX.read(buffer, { type: "buffer" });
   const sheet = wb.Sheets[wb.SheetNames[0]];
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: "" });
-  return parseSheetMatrix(matrix);
+  // Neutralization applies to STRING cells only — numeric cells pass through.
+  const sanitized = matrix.map((row) =>
+    row.map((cell) => (typeof cell === "string" ? neutralizeFormula(cell) : cell))
+  );
+  return parseSheetMatrix(sanitized);
+}
+
+/**
+ * Neutralize imported STRING cells against formula injection:
+ * 1. A single leading apostrophe (added by our exporter when escaping) is
+ *    stripped exactly once — restoring the original content.
+ * 2. A leading =, @, tab or CR is stripped (never legitimate in our data).
+ * 3. Leading + and - are KEPT: they are legitimate content (e.g. "+98…",
+ *    "-ّdash-prefixed names"); the export-side escaping handles re-export.
+ */
+export function neutralizeFormula(cell: string): string {
+  let out = cell;
+  if (out.startsWith("'")) out = out.slice(1);
+  return out.replace(/^[=@\t\r\n]+/, "");
 }
 
 /** Build a validation preview against the current DB SKUs. */

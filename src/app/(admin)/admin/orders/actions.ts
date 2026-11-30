@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, audit } from "@/lib/admin";
-import { ORDER_STATUS_LABELS } from "@/lib/orderStatus";
+import { ORDER_STATUS_LABELS, isTransitionAllowed, STOCK_RELEASING_STATUSES } from "@/lib/orderStatus";
 import { OrderStatus } from "@/lib/constants";
 import { getSmsProvider } from "@/lib/sms";
 import { formatJalaliDateTime } from "@/lib/jalali";
@@ -42,34 +42,77 @@ export async function updateOrderStatusAction(
 
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    include: { user: { select: { phone: true } } },
+    include: {
+      user: { select: { phone: true } },
+      items: { select: { variantId: true, quantity: true } },
+    },
   });
   if (!order) return { ok: false, error: "سفارش یافت نشد." };
   if (order.status === status) return { ok: true };
 
-  await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      status,
-      ...(status === OrderStatus.REFUNDED ? { refundedAt: new Date() } : {}),
-    },
+  // Server-side enforcement of the allowed-transition map.
+  if (!isTransitionAllowed(order.status, status)) {
+    return {
+      ok: false,
+      error: `تغییر وضعیت از «${ORDER_STATUS_LABELS[order.status as keyof typeof ORDER_STATUS_LABELS] ?? order.status}» به «${ORDER_STATUS_LABELS[status as keyof typeof ORDER_STATUS_LABELS] ?? status}» مجاز نیست.`,
+    };
+  }
+
+  // Everything that mutates data happens in ONE transaction. Stock restore
+  // is guarded by a conditional update (status still = old value) so a
+  // concurrent CANCELLED→(already restored) retry never double-restores.
+  const stockReleasing = STOCK_RELEASING_STATUSES.includes(status);
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.order.updateMany({
+      where: { id: orderId, status: order.status }, // optimistic guard
+      data: {
+        status,
+        ...(status === OrderStatus.REFUNDED ? { refundedAt: new Date() } : {}),
+      },
+    });
+    if (updated.count === 0) {
+      throw new Error("CONCURRENT_STATUS_CHANGE");
+    }
+
+    if (stockReleasing) {
+      for (const item of order.items) {
+        if (!item.variantId) continue;
+        const variant = await tx.productVariant.findUnique({ where: { id: item.variantId } });
+        if (!variant) continue;
+        await tx.productVariant.update({
+          where: { id: variant.id },
+          data: { stock: { increment: item.quantity } },
+        });
+        await tx.stockAdjustment.create({
+          data: {
+            variantId: variant.id,
+            adminId: admin.id,
+            delta: item.quantity,
+            reason: `بازگشت موجودی — لغو/مرجوعی سفارش ${order.orderNumber}`,
+          },
+        });
+      }
+    }
+
+    await tx.orderEvent.create({
+      data: {
+        orderId,
+        adminId: admin.id,
+        type: "STATUS",
+        fromStatus: order.status,
+        toStatus: status,
+        note: options?.note?.trim() || null,
+      },
+    });
   });
-  await prisma.orderEvent.create({
-    data: {
-      orderId,
-      adminId: admin.id,
-      type: "STATUS",
-      fromStatus: order.status,
-      toStatus: status,
-      note: options?.note?.trim() || null,
-    },
-  });
+
   await audit(admin.id, "UPDATE", "Order", orderId, {
     before: order.status,
     after: status,
     note: options?.note,
   });
 
+  // SMS must NEVER fail or roll back the status change — best-effort only.
   const smsText = STATUS_SMS[status]?.(order.orderNumber, order.trackingCode);
   if (options?.sendSms !== false && smsText && order.user?.phone) {
     try {

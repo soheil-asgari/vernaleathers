@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin";
 import { formatJalali } from "@/lib/jalali";
 import { formatPrice } from "@/lib/formatPrice";
 import { toFa } from "@/lib/toFa";
-import { OrderStatus } from "@/lib/constants";
+import { fetchCustomers } from "@/lib/adminCustomers";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 export const metadata = { title: "مشتریان" };
@@ -16,43 +17,32 @@ export default async function AdminCustomersPage({
 }) {
   await requireAdmin();
   const page = Math.max(1, Number(searchParams.page ?? 1));
-  const q = searchParams.q?.trim();
-  const where = q
-    ? { OR: [{ name: { contains: q } }, { phone: { contains: toLatin(q) } }] }
-    : {};
+  const q = searchParams.q?.trim() || undefined;
 
   const [users, total] = await Promise.all([
-    prisma.user.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * PER_PAGE,
-      take: PER_PAGE,
-      select: {
-        id: true,
-        name: true,
-        phone: true,
-        email: true,
-        role: true,
-        createdAt: true,
-        orders: {
-          where: { status: { in: [OrderStatus.PAID, OrderStatus.PROCESSING, OrderStatus.SHIPPED, OrderStatus.DELIVERED] } },
-          select: { total: true },
-        },
-        _count: { select: { orders: true } },
-      },
+    fetchCustomers(q, PER_PAGE, (page - 1) * PER_PAGE),
+    prisma.user.count({
+      where: q ? { OR: [{ name: { contains: q } }, { phone: { contains: q } }] } : undefined,
     }),
-    prisma.user.count({ where }),
   ]);
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-2xl text-gold-light">مشتریان ({toFa(total)})</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-2xl text-gold-light">مشتریان ({toFa(total)})</h1>
+        <a
+          href={q ? `/admin/customers/export?q=${encodeURIComponent(q)}` : "/admin/customers/export"}
+          className="rounded-lg border border-gold px-4 py-2 text-sm text-gold hover:bg-gold/10"
+        >
+          خروجی اکسل
+        </a>
+      </div>
 
       <form className="flex gap-2" role="search" aria-label="جستجوی مشتری">
         <input
           type="search"
           name="q"
-          defaultValue={q}
+          defaultValue={searchParams.q}
           placeholder="نام یا شماره موبایل…"
           aria-label="جستجوی مشتری"
           className="h-10 w-72 rounded-lg border border-elevated bg-surface px-3 text-sm text-foreground placeholder:text-muted focus:border-gold focus:outline-none"
@@ -66,43 +56,77 @@ export default async function AdminCustomersPage({
         <EmptyState title="مشتری‌ای یافت نشد" description="هنوز مشتری ثبت‌نام نکرده است." />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-elevated bg-surface">
-          <table className="w-full min-w-[680px] text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="text-xs text-muted">
                 <th className="p-3 text-right font-medium">نام</th>
                 <th className="p-3 text-right font-medium">موبایل</th>
-                <th className="p-3 text-right font-medium">ایمیل</th>
                 <th className="p-3 text-right font-medium">سفارش‌ها</th>
                 <th className="p-3 text-right font-medium">مجموع خرید</th>
+                <th className="p-3 text-right font-medium">آخرین سفارش</th>
                 <th className="p-3 text-right font-medium">عضویت</th>
                 <th className="p-3 text-right font-medium">نقش</th>
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
-                <tr key={u.id} className="border-t border-elevated hover:bg-elevated/30">
-                  <td className="p-3 text-foreground">{u.name}</td>
-                  <td className="p-3 text-muted" dir="ltr">{u.phone}</td>
-                  <td className="p-3 text-muted" dir="ltr">{u.email ?? "—"}</td>
-                  <td className="p-3 text-foreground">{toFa(u._count.orders)}</td>
-                  <td className="p-3 text-gold">{formatPrice(u.orders.reduce((s, o) => s + o.total, 0))}</td>
-                  <td className="p-3 text-muted">{formatJalali(u.createdAt)}</td>
-                  <td className="p-3">
-                    <span className={u.role === "ADMIN" ? "rounded-full bg-gold/10 px-2.5 py-1 text-xs text-gold" : "rounded-full bg-elevated px-2.5 py-1 text-xs text-muted"}>
-                      {u.role === "ADMIN" ? "مدیر" : "مشتری"}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {users.map((u) => {
+                const lastOrder = u.orders.reduce<Date | null>(
+                  (latest, o) => (!latest || o.createdAt > latest ? o.createdAt : latest),
+                  null
+                );
+                return (
+                  <tr key={u.id} className="border-t border-elevated hover:bg-elevated/30">
+                    <td className="p-3">
+                      <Link href={`/admin/customers/${u.id}`} className="text-foreground hover:text-gold">
+                        {u.name}
+                      </Link>
+                    </td>
+                    <td className="p-3 text-muted" dir="ltr">{u.phone}</td>
+                    <td className="p-3 text-foreground">{toFa(u._count.orders)}</td>
+                    <td className="p-3 font-bold text-foreground">
+                      {formatPrice(u.orders.reduce((s, o) => s + o.total, 0))}
+                    </td>
+                    <td className="p-3 text-muted">{lastOrder ? formatJalali(lastOrder) : "—"}</td>
+                    <td className="p-3 text-muted">{formatJalali(u.createdAt)}</td>
+                    <td className="p-3">
+                      {u.role === "ADMIN" ? (
+                        <span className="rounded-full bg-gold/10 px-2.5 py-1 text-xs text-gold">مدیر</span>
+                      ) : (
+                        <span className="rounded-full bg-elevated px-2.5 py-1 text-xs text-muted">مشتری</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
+
+      {total > PER_PAGE && (
+        <nav aria-label="صفحه‌بندی" className="flex justify-center gap-1">
+          {Array.from({ length: Math.ceil(total / PER_PAGE) }).map((_, i) => {
+            const p = i + 1;
+            const sp = new URLSearchParams();
+            if (q) sp.set("q", q);
+            sp.set("page", String(p));
+            return (
+              <Link
+                key={p}
+                href={`/admin/customers?${sp.toString()}`}
+                aria-current={p === page ? "page" : undefined}
+                className={
+                  p === page
+                    ? "rounded-lg bg-gold px-3 py-1.5 text-sm font-bold text-background"
+                    : "rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-elevated hover:text-foreground"
+                }
+              >
+                {toFa(p)}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
-}
-
-/** Convert Persian digits in the search box to Latin for the phone lookup. */
-function toLatin(s: string): string {
-  return s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
 }

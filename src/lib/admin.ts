@@ -42,6 +42,8 @@ export class AdminError extends Error {
 /**
  * Record an AuditLog entry for every admin write action.
  * `diff` is a JSON string of before/after (optional).
+ * The diff is REDACTED before persistence: passwords, hashes, tokens, OTP
+ * codes, API keys and card data never reach the audit table.
  */
 export async function audit(
   adminId: string,
@@ -50,13 +52,14 @@ export async function audit(
   entityId: string,
   diff?: unknown
 ) {
+  const { redact } = await import("./redact");
   await prisma.auditLog.create({
     data: {
       adminId,
       action,
       entity,
       entityId,
-      diff: diff === undefined ? null : safeJson(diff),
+      diff: diff === undefined ? null : safeJson(redact(diff)),
     },
   });
 }

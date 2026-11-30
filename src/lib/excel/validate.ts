@@ -5,8 +5,8 @@ import {
   normalizeArabicChars,
   normalizeText,
   parseBool,
-  parseIntSafe,
   parsePrice,
+  parseStrictInt,
   slugify,
   toEnDigits,
 } from "@/lib/text";
@@ -77,10 +77,10 @@ export function validateRow(
   if (!sku) errors.push("کد محصول (sku) الزامی است.");
 
   if (mode === "PRICE_STOCK") {
-    const price = parsePrice(cells.price ?? "");
-    const stock = parseIntSafe(cells.stock ?? "");
-    if (price === null) errors.push("قیمت (price) نامعتبر است.");
-    if (stock === null) errors.push("موجودی (stock) نامعتبر است.");
+    const price = parseStrictInt(cells.price ?? "");
+    const stock = parseStrictInt(cells.stock ?? "");
+    if (price === null) errors.push("قیمت (price) باید عدد باشد.");
+    if (stock === null) errors.push("موجودی (stock) باید عدد باشد.");
     if (sku && !existingSkus.has(sku)) errors.push(`محصولی با کد «${sku}» یافت نشد — در حالت «فقط قیمت و موجودی» نمی‌توان محصول جدید ساخت.`);
     return {
       rowNumber: row.rowNumber,
@@ -106,18 +106,18 @@ export function validateRow(
   const gender = genderRaw ? GENDER_KEY(genderRaw) : undefined;
   if (!gender) errors.push("جنسیت (gender) نامعتبر است — از مرد، زن یا یونیسکس استفاده کنید.");
 
-  const price = parsePrice(cells.price ?? "");
+  const price = parseStrictInt(cells.price ?? "");
   if (price === null || price <= 0) errors.push("قیمت (price) باید عددی بزرگ‌تر از صفر باشد.");
 
   const compareRaw = cells.compare_price ?? "";
   let comparePrice: number | null = null;
   if (compareRaw) {
-    comparePrice = parsePrice(compareRaw);
-    if (comparePrice === null) errors.push("قیمت قبل (compare_price) نامعتبر است.");
+    comparePrice = parseStrictInt(compareRaw);
+    if (comparePrice === null) errors.push("قیمت قبل (compare_price) باید عدد باشد.");
     else if (price !== null && comparePrice <= price) errors.push("قیمت قبل باید بزرگ‌تر از قیمت اصلی باشد.");
   }
 
-  const stock = parseIntSafe(cells.stock ?? "");
+  const stock = parseStrictInt(cells.stock ?? "");
   if (stock === null || stock < 0) errors.push("موجودی (stock) باید عددی نامنفی باشد.");
 
   const color = normalizeText(cells.color ?? "");
@@ -130,7 +130,7 @@ export function validateRow(
   const weightRaw = cells.weight ?? "";
   let weight: number | null = null;
   if (weightRaw) {
-    weight = parseIntSafe(weightRaw);
+    weight = parseStrictInt(weightRaw);
     if (weight === null || weight < 0) errors.push("وزن (weight) باید عددی نامنفی باشد.");
   }
 

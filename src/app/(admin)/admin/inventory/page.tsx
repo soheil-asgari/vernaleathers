@@ -31,10 +31,18 @@ export default async function AdminInventoryPage({ searchParams }: Props) {
     prisma.productVariant.count({ where }),
   ]);
 
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl text-gold-light">موجودی ({toFa(total)})</h1>
+        <a
+          href={lowOnly ? "/admin/inventory/export?low=1" : "/admin/inventory/export"}
+          className="rounded-lg border border-gold px-4 py-2 text-sm text-gold hover:bg-gold/10"
+        >
+          خروجی اکسل
+        </a>
         <a
           href="/admin/inventory"
           className={
@@ -84,6 +92,31 @@ export default async function AdminInventoryPage({ searchParams }: Props) {
             </tbody>
           </table>
         </div>
+      )}
+
+      {pages > 1 && (
+        <nav aria-label="صفحه‌بندی" className="flex justify-center gap-1">
+          {Array.from({ length: pages }).map((_, i) => {
+            const p = i + 1;
+            const sp = new URLSearchParams();
+            if (lowOnly) sp.set("low", "1");
+            sp.set("page", String(p));
+            return (
+              <a
+                key={p}
+                href={`/admin/inventory?${sp.toString()}`}
+                aria-current={p === page ? "page" : undefined}
+                className={
+                  p === page
+                    ? "rounded-lg bg-gold px-3 py-1.5 text-sm font-bold text-background"
+                    : "rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-elevated hover:text-foreground"
+                }
+              >
+                {toFa(p)}
+              </a>
+            );
+          })}
+        </nav>
       )}
     </div>
   );
