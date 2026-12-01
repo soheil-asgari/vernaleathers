@@ -1,0 +1,5 @@
+# /etc/sudoers.d/verna-deploy — allows the unprivileged "deploy" user to
+# restart only the app service during deploys (no shell, no other commands).
+# Apply: install -m 440 /var/www/verna/repo/deploy/sudoers-verna /etc/sudoers.d/verna-deploy
+# Verify: visudo -cf /etc/sudoers.d/verna-deploy
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart verna

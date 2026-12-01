@@ -60,7 +60,7 @@ chown -R "$APP_USER:$APP_USER" "$NEW"
 
 echo "==> 6/7 switch current symlink + restart"
 ln -sfn "$NEW" "$BASE/current"
-systemctl restart "$SERVICE"
+sudo -n systemctl restart "$SERVICE"
 
 echo "==> 7/7 health check"
 HEALTH_URL="http://127.0.0.1:3000/api/health"
@@ -84,7 +84,7 @@ else
   if [ -n "$PREV" ]; then
     echo "HEALTH FAILED — rolling back to $PREV"
     ln -sfn "$PREV" "$BASE/current"
-    systemctl restart "$SERVICE"
+    sudo -n systemctl restart "$SERVICE"
     sleep 5
     curl -s -o /dev/null -w 'rollback health: %{http_code}\n' "$HEALTH_URL"
   else
