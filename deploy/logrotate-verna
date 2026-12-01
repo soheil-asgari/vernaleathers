@@ -1,0 +1,11 @@
+# /etc/logrotate.d/verna — deploy and cron logs.
+# Apply: cp /var/www/verna/repo/deploy/logrotate-verna /etc/logrotate.d/verna
+/var/log/verna-*.log {
+    su root root
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    copytruncate
+}
