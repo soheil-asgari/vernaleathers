@@ -51,17 +51,18 @@ const schema = z.object({
   SMSIR_LINE_NUMBER: z.string().default("30002108004940"),
   ADMIN_NOTIFY_PHONE: z.string().optional(),
 
-  // sms.ir template IDs (created in the sms.ir panel)
-  SMSIR_TPL_LOGIN_OTP: z.string().optional(),
-  SMSIR_TPL_REGISTER_OTP: z.string().optional(),
-  SMSIR_TPL_FORGOT_OTP: z.string().optional(),
-  SMSIR_TPL_CART_REMINDER: z.string().optional(),
-  SMSIR_TPL_ORDER_PLACED: z.string().optional(),
-  SMSIR_TPL_ORDER_ADMIN: z.string().optional(),
-  SMSIR_TPL_ORDER_APPROVED: z.string().optional(),
-  SMSIR_TPL_ORDER_PREPARING: z.string().optional(),
-  SMSIR_TPL_SHIPPED_TEHRAN: z.string().optional(),
-  SMSIR_TPL_SHIPPED_POST: z.string().optional(),
+  // sms.ir template IDs (from the sms.ir panel). Defaults are the store's
+  // production templates — override via env if they change.
+  SMSIR_TPL_LOGIN_OTP: z.string().default("348791"),
+  SMSIR_TPL_REGISTER_OTP: z.string().default("797157"),
+  SMSIR_TPL_FORGOT_OTP: z.string().default("838857"),
+  SMSIR_TPL_CART_REMINDER: z.string().default("316576"),
+  SMSIR_TPL_ORDER_PLACED: z.string().default("675296"),
+  SMSIR_TPL_ORDER_ADMIN: z.string().default("448866"),
+  SMSIR_TPL_ORDER_APPROVED: z.string().default("117603"),
+  SMSIR_TPL_ORDER_PREPARING: z.string().default("736203"),
+  SMSIR_TPL_SHIPPED_TEHRAN: z.string().default("552259"),
+  SMSIR_TPL_SHIPPED_POST: z.string().default("844580"),
 
   // Seed-only: initial admin credentials. Not required at app runtime —
   // only consumed by `prisma/seed.ts` (validated there via this helper).
