@@ -20,7 +20,12 @@ const vazirmatn = localFont({
   preload: true,
 });
 
+// Staging (NEXT_PUBLIC_ENV !== "production"): keep the site out of search
+// indexes until go-live. Inlined at build time.
+const isProduction = process.env.NEXT_PUBLIC_ENV === "production";
+
 export const metadata: Metadata = {
+  ...(isProduction ? {} : { robots: { index: false, follow: false } }),
   title: {
     default: "ورنا | فروشگاه کیف چرم اصل",
     template: "%s | ورنا",
