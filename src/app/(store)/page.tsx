@@ -1,4 +1,5 @@
 import { Hero } from "@/components/home/Hero";
+import { getSettings } from "@/lib/settings";
 import { CategoryTiles } from "@/components/home/CategoryTiles";
 import { FeaturedCarousel } from "@/components/home/FeaturedCarousel";
 import { ValueProps } from "@/components/home/ValueProps";
@@ -13,10 +14,12 @@ import { getFeaturedProducts, getNewArrivals } from "@/lib/queries";
 // Homepage reads featured/new products; ISR keeps it fast without build-time DB access.
 export const revalidate = 300;
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Homepage hero copy is admin-editable (falls back to built-in defaults).
+  const settings = await getSettings();
   return (
     <>
-      <Hero />
+      <Hero title={settings.heroTitle} subtitle={settings.heroSubtitle} />
       <CategoryTiles />
       <FeaturedCarouselServer />
       <ValueProps />

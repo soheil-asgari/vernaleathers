@@ -19,6 +19,8 @@ export interface StoreSettings {
   smsProvider: string;
   smsSenderName: string;
   smsOrderUpdates: boolean;
+  /** Announcement bar messages, one per line (homepage, above the header). */
+  announcementMessages: string;
   /** Homepage content blocks. */
   heroTitle: string;
   heroSubtitle: string;
@@ -39,6 +41,7 @@ const DEFAULTS: StoreSettings = {
   smsProvider: "console",
   smsSenderName: "Verna",
   smsOrderUpdates: true,
+  announcementMessages: "ارسال رایگان برای سفارش‌های بالای ۵٬۰۰۰٬۰۰۰ تومان\nضمانت اصالت چرم طبیعی\nدوخت دست، تولید ایران",
   heroTitle: "چرم طبیعی، ماندگار و اصیل",
   heroSubtitle: "کیف‌های دست‌ساز ورنا با ضمانت اصالت چرم و ارسال سریع به سراسر کشور",
   showFeatured: true,

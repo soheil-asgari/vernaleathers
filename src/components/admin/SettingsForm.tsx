@@ -16,6 +16,7 @@ export interface SettingsFormValues {
   smsProvider: string;
   smsSenderName: string;
   smsOrderUpdates: boolean;
+  announcementMessages: string;
   heroTitle: string;
   heroSubtitle: string;
   showFeatured: boolean;
@@ -47,6 +48,7 @@ export function SettingsForm({ settings }: { settings: SettingsFormValues }) {
       smsProvider: String(formData.get("smsProvider") ?? "console"),
       smsSenderName: String(formData.get("smsSenderName") ?? "").trim(),
       smsOrderUpdates: formData.get("smsOrderUpdates") === "on" ? "true" : "false",
+      announcementMessages: String(formData.get("announcementMessages") ?? "").trim(),
       heroTitle: String(formData.get("heroTitle") ?? "").trim(),
       heroSubtitle: String(formData.get("heroSubtitle") ?? "").trim(),
       showFeatured: formData.get("showFeatured") === "on" ? "true" : "false",
@@ -153,6 +155,17 @@ export function SettingsForm({ settings }: { settings: SettingsFormValues }) {
       {/* Homepage blocks */}
       <section className={card}>
         <h2 className="text-sm font-bold text-gold">محتوای صفحه اصلی</h2>
+        <div>
+          <label htmlFor="announcementMessages" className={label}>پیام‌های نوار اطلاع‌رسانی (هر خط یک پیام)</label>
+          <textarea
+            id="announcementMessages"
+            name="announcementMessages"
+            defaultValue={settings.announcementMessages}
+            rows={3}
+            className="w-full rounded-lg border border-elevated bg-elevated/60 p-3 text-sm text-foreground focus:border-gold focus:outline-none"
+          />
+          <p className="mt-1 text-[11px] text-muted">این پیام‌ها به‌صورت چرخشی بالای هدر صفحه اصلی نمایش داده می‌شوند.</p>
+        </div>
         <div>
           <label htmlFor="heroTitle" className={label}>تیتر اصلی (Hero)</label>
           <input id="heroTitle" name="heroTitle" defaultValue={settings.heroTitle} className={field} />
