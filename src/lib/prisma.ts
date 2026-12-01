@@ -6,8 +6,7 @@ import { getEnv } from "./env";
 /**
  * Prisma client singleton, safe for serverless (Vercel) and dev hot reload:
  * a single instance is reused across invocations via globalThis.
- * Uses DATABASE_URL (Transaction pooler, pgbouncer=true) so connections
- * are short-lived; migrations run against DIRECT_URL separately.
+ * Uses DATABASE_URL; migrations run against DIRECT_URL separately.
  *
  * Pool sizing lives here, not only in the URL: a long-lived Node process
  * needs >1 connection (parallel queries on a page otherwise hit P2024),

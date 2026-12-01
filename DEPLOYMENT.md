@@ -14,9 +14,9 @@
 |---|---|
 | دامنه | `vernaleathers.ir` (با `www` → ریدایرکت به apex) |
 | سرور | Ubuntu، ۲ vCPU / ۲ GB RAM، ۴ GB swap، IP `94.101.186.61` |
-| Stack | Node 20 (در `/opt/node`) + systemd + Nginx، بدون Docker |
-| دیتابیس | Supabase Postgres از طریق Transaction pooler (pgbouncer) |
-| تصاویر | درایور محلی (`STORAGE_DRIVER=local`) در `/var/www/verna/shared/uploads` |
+| Stack | Node 22 LTS (در `/opt/node`) + systemd + Nginx، بدون Docker |
+| دیتابیس | PostgreSQL محلی روی همان سرور (`127.0.0.1:5432`) |
+| تصاویر | درایور محلی در `/var/www/verna/shared/uploads` |
 | پرداخت | زرین‌پل — فعلاً sandbox |
 | مرحله | `NEXT_PUBLIC_ENV=staging` → کل سایت noindex |
 
@@ -57,9 +57,9 @@ timedatectl set-timezone Asia/Tehran
 ufw allow 22/tcp && ufw allow 2222/tcp && ufw allow 80/tcp && ufw allow 443/tcp
 ufw --force enable
 
-# --- Node 20 (tarball رسمی)
-curl -fsSLO https://nodejs.org/dist/v20.18.1/node-v20.18.1-linux-x64.tar.xz
-mkdir -p /opt/node && tar -xJf node-v20.18.1-linux-x64.tar.xz -C /opt/node --strip-components=1
+# --- Node 22 LTS (tarball رسمی)
+curl -fsSLO https://nodejs.org/dist/v22.21.1/node-v22.21.1-linux-x64.tar.xz
+mkdir -p /opt/node && tar -xJf node-v22.21.1-linux-x64.tar.xz -C /opt/node --strip-components=1
 ln -sf /opt/node/bin/{node,npm,npx} /usr/local/bin/
 
 # --- کاربر اجرای برنامه (بدون لاگین SSH)
@@ -121,9 +121,8 @@ sudo -u deploy PATH=/opt/node/bin:$PATH /var/www/verna/deploy.sh
 
 | متغیر | توضیح |
 |---|---|
-| `DATABASE_URL` | Transaction pooler (پورت 6543) با `pgbouncer=true`. تعداد اتصال و timeoutها در [`withPoolParams()`](src/lib/prisma.ts) به‌صورت کد تعیین می‌شوند (۴ اتصال، pool_timeout ۲۰ ثانیه). |
-| `DIRECT_URL` | Session pooler (پورت 5432) — فقط برای `prisma migrate deploy` از سیستم محلی. |
-| `STORAGE_DRIVER` | `local` |
+| `DATABASE_URL` | PostgreSQL محلی روی سرور (`127.0.0.1:5432`). تعداد اتصال و timeoutها در [`withPoolParams()`](src/lib/prisma.ts) به‌صورت کد تعیین می‌شوند (۴ اتصال، pool_timeout ۲۰ ثانیه). |
+| `DIRECT_URL` | اتصال مستقیم به همان دیتابیس — برای `prisma migrate deploy` از سیستم محلی. |
 | `APP_URL` / `NEXT_PUBLIC_SITE_URL` | `https://vernaleathers.ir` |
 | `NEXT_PUBLIC_ENV` | `staging` (noindex) — در go-live به `production` تغییر کنید و **دوباره build بگیرید** (در build time در کد درج می‌شود). |
 | `AUTH_SECRET` | `openssl rand -hex 32` |
@@ -254,7 +253,7 @@ free -m
 | بسته‌ها | nginx, certbot, git, unattended-upgrades, fail2ban, chrony, ufw |
 | Timezone | `Asia/Tehran` |
 | فایروال | ufw فعال: 22, 2222, 80, 443 |
-| Node v20.18.1 | `/opt/node`، symlink در `/usr/local/bin` |
+| Node v22 (LTS) | `/opt/node`، symlink در `/usr/local/bin` |
 | کاربر `deploy` | بدون shell، بدون رمز، مالک `/var/www/verna` |
 | sudoers | `/etc/sudoers.d/verna-deploy` — فقط `systemctl restart verna` |
 | Deploy key | `/var/www/verna/.ssh/` (ed25519، فقط‌خواندنی در GitHub) |

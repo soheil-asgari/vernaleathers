@@ -6,7 +6,6 @@
 
 export const clientEnv = {
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "",
-  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
   stage: (process.env.NEXT_PUBLIC_ENV === "production" ? "production" : "staging") as
     | "staging"
     | "production",

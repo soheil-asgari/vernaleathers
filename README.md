@@ -6,7 +6,7 @@ Online store for men's and women's genuine leather bags. Persian (fa-IR), full R
 
 - **Next.js 14** (App Router) + **TypeScript**
 - **Tailwind CSS** with design tokens in `tailwind.config.ts` (black/gold palette, single source of truth)
-- **Prisma** + **PostgreSQL** (Supabase; `STORAGE_DRIVER=local` keeps local dev simple)
+- **Prisma** + **PostgreSQL** (local on the server)
 - **Zod** for validation
 - **date-fns-jalali** for Jalali dates
 - **Vazirmatn** self-hosted in `src/public/fonts/vazirmatn/`

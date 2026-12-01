@@ -12,28 +12,13 @@ import { z } from "zod";
  */
 
 const schema = z.object({
-  // Database (Supabase Postgres)
+  // Database (local PostgreSQL on the server)
   DATABASE_URL: z
     .string()
-    .min(1, "DATABASE_URL تنظیم نشده است (Transaction pooler، پورت 6543)."),
+    .min(1, "DATABASE_URL تنظیم نشده است."),
   DIRECT_URL: z
     .string()
-    .min(1, "DIRECT_URL تنظیم نشده است (Session pooler یا اتصال مستقیم برای migration)."),
-
-  // Supabase
-  NEXT_PUBLIC_SUPABASE_URL: z
-    .string()
-    .url("NEXT_PUBLIC_SUPABASE_URL باید یک آدرس معتبر باشد.")
-    .optional(),
-  // Publishable key is public by design; not required today because we never
-  // call Supabase from the client.
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
-  // Server-only secret key for Storage admin API. Required when
-  // STORAGE_DRIVER=supabase (enforced below).
-  SUPABASE_SECRET_KEY: z.string().optional(),
-
-  // Storage driver: local disk (default) or supabase
-  STORAGE_DRIVER: z.enum(["local", "supabase"]).default("local"),
+    .min(1, "DIRECT_URL تنظیم نشده است (اتصال مستقیم برای migration)."),
 
   // App
   APP_URL: z
@@ -105,15 +90,6 @@ export function getEnv(): Env {
     throw new Error(`متغیرهای محیطی نامعتبرند:\n${details}`);
   }
   const env = parsed.data;
-
-  if (env.STORAGE_DRIVER === "supabase") {
-    if (!env.NEXT_PUBLIC_SUPABASE_URL) {
-      throw new Error("با STORAGE_DRIVER=supabase، NEXT_PUBLIC_SUPABASE_URL الزامی است.");
-    }
-    if (!env.SUPABASE_SECRET_KEY) {
-      throw new Error("با STORAGE_DRIVER=supabase، SUPABASE_SECRET_KEY (کلید سروری) الزامی است.");
-    }
-  }
 
   cached = env;
   return env;
