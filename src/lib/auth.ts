@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createHash, randomBytes, createHmac } from "crypto";
 import { prisma } from "./prisma";
 import { getSmsProvider } from "./sms";

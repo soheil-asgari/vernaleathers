@@ -1,3 +1,5 @@
+import "server-only";
+
 /**
  * ZarinPal v4 API client with typed responses and an injectable HTTP layer
  * so it can be unit-tested with mocks.

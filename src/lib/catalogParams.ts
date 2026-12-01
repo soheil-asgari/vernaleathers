@@ -1,5 +1,5 @@
 import { toLatinDigits } from "./search";
-import { PER_PAGE, PRICE_MAX, PRICE_MIN, type SortKey, SORT_LABELS } from "./catalog";
+import { PER_PAGE, PRICE_MAX, PRICE_MIN, type SortKey, SORT_LABELS } from "./catalogShared";
 
 export interface CatalogParams {
   q?: string;

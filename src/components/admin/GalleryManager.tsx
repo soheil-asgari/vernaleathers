@@ -11,7 +11,7 @@ import {
   reorderGalleryAction,
   deleteGalleryImageAction,
 } from "@/app/(admin)/admin/settings/gallery-actions";
-import type { GalleryImage } from "@/lib/settings";
+import type { GalleryImage } from "@/lib/settingsShared";
 
 const MAX_GALLERY_IMAGES = 6;
 

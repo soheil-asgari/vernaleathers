@@ -1,3 +1,5 @@
+import "server-only";
+
 import { mkdir, writeFile, unlink } from "fs/promises";
 import path from "path";
 import { randomBytes } from "crypto";

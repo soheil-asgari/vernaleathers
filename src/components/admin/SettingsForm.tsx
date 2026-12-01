@@ -5,7 +5,7 @@ import { updateSettingsAction } from "@/app/(admin)/admin/settings/actions";
 import { toast } from "@/components/ui/Toast";
 import { formatPrice } from "@/lib/formatPrice";
 import { GalleryManager } from "@/components/admin/GalleryManager";
-import { parseGalleryImages } from "@/lib/settings";
+import { parseGalleryImages } from "@/lib/settingsShared";
 
 export interface SettingsFormValues {
   storeName: string;

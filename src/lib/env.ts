@@ -1,3 +1,5 @@
+import "server-only";
+
 import { z } from "zod";
 
 /**
@@ -39,7 +41,10 @@ const schema = z.object({
     .url()
     .default("http://localhost:5000")
     .refine(
-      (v) => process.env.NODE_ENV !== "production" || !/localhost|127\.0\.0\.1/.test(v),
+      (v) =>
+        process.env.NEXT_PUBLIC_ENV === "production"
+          ? !/localhost|127\.0\.0\.1/.test(v)
+          : true,
       "APP_URL در production نمی‌تواند localhost باشد (پشت Nginx)."
     ),
   NEXT_PUBLIC_SITE_URL: z.string().url().optional(),

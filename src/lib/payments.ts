@@ -1,3 +1,5 @@
+import "server-only";
+
 import { prisma } from "./prisma";
 import { getZarinpalConfig, paymentRequest, paymentVerify, startPayUrl } from "./zarinpal";
 import { PaymentStatus, OrderStatus } from "./constants";

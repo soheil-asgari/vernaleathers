@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 import { ArrowUpDown } from "lucide-react";
-import { SORT_LABELS, type SortKey } from "@/lib/catalog";
+import { SORT_LABELS, type SortKey } from "@/lib/catalogShared";
 import { buildCatalogQuery } from "@/lib/catalogParams";
 
 const order: SortKey[] = ["newest", "popular", "bestselling", "cheapest", "expensive"];
