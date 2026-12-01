@@ -48,6 +48,15 @@ class SmsIrProvider implements SmsProvider {
   }
 
   async sendTemplate(phone: string, templateId: string, params: SmsTemplateParams): Promise<void> {
+    // sms.ir verify API expects parameters as [{ name, value }] (NOT { key, value }).
+    const payload = {
+      mobile: phone,
+      templateId: Number(templateId),
+      parameters: Object.entries(params).map(([name, value]) => ({ name, value })),
+      // lineNumber is optional on sms.ir (defaults to the account's line);
+      // send it only when explicitly configured.
+      ...(this.lineNumber ? { lineNumber: this.lineNumber } : {}),
+    };
     const res = await fetch(SMSIR_VERIFY_URL, {
       method: "POST",
       headers: {
@@ -55,18 +64,17 @@ class SmsIrProvider implements SmsProvider {
         Accept: "application/json",
         "x-api-key": this.apiKey,
       },
-      body: JSON.stringify({
-        mobile: phone,
-        templateId: Number(templateId),
-        parameters: Object.entries(params).map(([key, value]) => ({ key, value })),
-        // lineNumber is optional on sms.ir (defaults to the account's line);
-        // send it only when explicitly configured.
-        ...(this.lineNumber ? { lineNumber: this.lineNumber } : {}),
-      }),
+      body: JSON.stringify(payload),
     });
     const body = (await res.json().catch(() => null)) as { status?: number; message?: string } | null;
     if (!res.ok || body?.status !== 1) {
-      throw new Error(`sms.ir send failed: HTTP ${res.status} status=${body?.status} ${body?.message ?? ""}`);
+      // Log the exact outgoing payload (parameter names/values) for debugging.
+      console.error(
+        `[SMS:sms.ir] send failed: HTTP ${res.status} status=${body?.status} ${body?.message ?? ""} templateId=${templateId} payload=${JSON.stringify(payload)}`
+      );
+      throw new Error(
+        `sms.ir send failed: HTTP ${res.status} status=${body?.status} ${body?.message ?? ""} params=${Object.keys(params).join(",")}`
+      );
     }
   }
 }
