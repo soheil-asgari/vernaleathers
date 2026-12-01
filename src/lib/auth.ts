@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash, randomBytes, createHmac } from "crypto";
 import { prisma } from "./prisma";
-import { getSmsProvider } from "./sms";
+import { sendLoginOtp, sendRegisterOtp } from "./notifications";
 
 const SESSION_SECRET = process.env.AUTH_SECRET ?? "verna-dev-secret-change-me";
 const SESSION_TTL_DAYS = 30;
@@ -52,7 +52,14 @@ export async function requestOtp(phone: string): Promise<{ ok: boolean; error?: 
       expiresAt: new Date(now + 5 * 60 * 1000),
     },
   });
-  await getSmsProvider().send(phone, `کد ورود شما به ورنا: ${code}`);
+  // Existing user → login template; new phone → registration template.
+  const existing = await prisma.user.findUnique({ where: { phone } });
+  const sent = existing
+    ? await sendLoginOtp(phone, code)
+    : await sendRegisterOtp(phone, code);
+  if (!sent) {
+    return { ok: false, error: "ارسال پیامک ممکن نشد. بعداً تلاش کنید." };
+  }
   return { ok: true };
 }
 

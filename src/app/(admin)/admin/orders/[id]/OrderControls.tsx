@@ -25,13 +25,31 @@ export function OrderControls({
   const [note, setNote] = useState("");
   const [sendSms, setSendSms] = useState(true);
   const [tracking, setTracking] = useState(trackingCode ?? "");
+  const [isTehran, setIsTehran] = useState(false);
+  const [courierPhone, setCourierPhone] = useState("");
 
   const changeStatus = (newStatus: string) => {
     if (newStatus === status) return;
+    if (newStatus === "SHIPPED" && !isTehran && !tracking.trim()) {
+      toast.error("برای ارسال به شهرستان ابتدا کد رهگیری پست را وارد کنید");
+      return;
+    }
+    if (newStatus === "SHIPPED" && isTehran && !/^09\d{9}$/.test(courierPhone.trim())) {
+      toast.error("شماره تماس پیک (۰۹...) را وارد کنید");
+      return;
+    }
     startTransition(async () => {
       const res = await updateOrderStatusAction(orderId, newStatus, {
         note: note.trim() || undefined,
         sendSms,
+        ship:
+          newStatus === "SHIPPED"
+            ? {
+                isTehran,
+                courierPhone: courierPhone.trim() || undefined,
+                trackingCode: tracking.trim() || undefined,
+              }
+            : undefined,
       });
       if (!res.ok) toast.error(res.error ?? "خطا در تغییر وضعیت");
       else {
@@ -76,6 +94,38 @@ export function OrderControls({
             <option key={key} value={key}>{label}</option>
           ))}
         </select>
+        {status !== "SHIPPED" && (
+          <details className="rounded-lg border border-elevated p-3 text-sm">
+            <summary className="cursor-pointer text-foreground">جزئیات ارسال (برای وضعیت «ارسال شده»)</summary>
+            <div className="mt-3 space-y-3">
+              <label className="flex items-center gap-2 text-foreground">
+                <input
+                  type="checkbox"
+                  checked={isTehran}
+                  onChange={(e) => setIsTehran(e.target.checked)}
+                  className="accent-[#C9A24B]"
+                />
+                مقصد تهران است (ارسال با پیک)
+              </label>
+              {isTehran ? (
+                <>
+                  <label className="block text-xs text-muted" htmlFor="courier-phone">شماره تماس پیک</label>
+                  <input
+                    id="courier-phone"
+                    value={courierPhone}
+                    onChange={(e) => setCourierPhone(e.target.value)}
+                    dir="ltr"
+                    className={`${field} w-full`}
+                    placeholder="09xxxxxxxxx"
+                    aria-label="شماره تماس پیک"
+                  />
+                </>
+              ) : (
+                <p className="text-xs text-muted">برای شهرستان‌ها از بخش «کد رهگیری پست» استفاده کنید.</p>
+              )}
+            </div>
+          </details>
+        )}
         <label className="block text-xs text-muted" htmlFor="status-note">یادداشت (اختیاری)</label>
         <textarea
           id="status-note"

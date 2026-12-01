@@ -5,7 +5,13 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, audit } from "@/lib/admin";
 import { ORDER_STATUS_LABELS, isTransitionAllowed, STOCK_RELEASING_STATUSES } from "@/lib/orderStatus";
 import { OrderStatus } from "@/lib/constants";
-import { getSmsProvider } from "@/lib/sms";
+import { sendPlainSms } from "@/lib/sms";
+import {
+  sendOrderApproved,
+  sendOrderPreparing,
+  sendShippedTehran,
+  sendShippedPost,
+} from "@/lib/notifications";
 import { formatJalaliDateTime } from "@/lib/jalali";
 import { toFa } from "@/lib/toFa";
 
@@ -15,19 +21,31 @@ export interface StatusResult {
 }
 
 const STATUS_SMS: Record<string, (orderNumber: string, tracking?: string | null) => string> = {
-  [OrderStatus.PROCESSING]: (n) => `سفارش ${n} شما در حال پردازش است. فروشگاه ورنا`,
-  [OrderStatus.SHIPPED]: (n, t) =>
-    `سفارش ${n} ارسال شد.${t ? ` کد رهگیری پست: ${t}` : ""} فروشگاه ورنا`,
+  [OrderStatus.PROCESSING]: (n) => `سفارش ${n} شما تأیید شد و در حال پردازش است. فروشگاه ورنا`,
   [OrderStatus.DELIVERED]: (n) => `سفارش ${n} تحویل شد. از خرید شما سپاسگزاریم. فروشگاه ورنا`,
   [OrderStatus.CANCELLED]: (n) => `سفارش ${n} لغو شد. در صورت پرداخت، مبلغ حداکثر تا ۷۲ ساعت بازگردانده می‌شود. فروشگاه ورنا`,
   [OrderStatus.REFUNDED]: (n) => `وجه سفارش ${n} بازگردانده شد. فروشگاه ورنا`,
 };
 
+export interface ShipOptions {
+  /** Tehran courier phone (required when shipping within Tehran). */
+  courierPhone?: string;
+  /** Postal tracking code (required when shipping outside Tehran). */
+  trackingCode?: string;
+  /** True when the destination city is Tehran (courier dispatch). */
+  isTehran?: boolean;
+}
+
 /** Change an order's status with optional note; sends SMS notification. Audited. */
 export async function updateOrderStatusAction(
   orderId: string,
   status: string,
-  options?: { note?: string; sendSms?: boolean }
+  options?: {
+    note?: string;
+    sendSms?: boolean;
+    /** Ship details — only used when status = SHIPPED. */
+    ship?: ShipOptions;
+  }
 ): Promise<StatusResult> {
   let admin;
   try {
@@ -62,12 +80,36 @@ export async function updateOrderStatusAction(
   // is guarded by a conditional update (status still = old value) so a
   // concurrent CANCELLED→(already restored) retry never double-restores.
   const stockReleasing = STOCK_RELEASING_STATUSES.includes(status);
+
+  // Shipping validation: courier phone for Tehran, tracking code for the rest.
+  let shipUpdate: { trackingCode?: string } = {};
+  if (status === OrderStatus.SHIPPED && options?.ship) {
+    const { courierPhone, trackingCode, isTehran } = options.ship;
+    if (isTehran) {
+      if (!courierPhone?.trim()) {
+        return { ok: false, error: "برای ارسال در تهران شماره تماس پیک الزامی است." };
+      }
+      if (!/^09\d{9}$/.test(courierPhone.trim())) {
+        return { ok: false, error: "شماره تماس پیک معتبر نیست." };
+      }
+    } else {
+      if (!trackingCode?.trim()) {
+        return { ok: false, error: "برای ارسال به شهرستان کد رهگیری پست الزامی است." };
+      }
+      if (!/^[A-Za-z0-9-]{5,30}$/.test(trackingCode.trim())) {
+        return { ok: false, error: "کد رهگیری پست نامعتبر است." };
+      }
+      shipUpdate = { trackingCode: trackingCode.trim() };
+    }
+  }
+
   await prisma.$transaction(async (tx) => {
     const updated = await tx.order.updateMany({
       where: { id: orderId, status: order.status }, // optimistic guard
       data: {
         status,
         ...(status === OrderStatus.REFUNDED ? { refundedAt: new Date() } : {}),
+        ...shipUpdate,
       },
     });
     if (updated.count === 0) {
@@ -113,10 +155,29 @@ export async function updateOrderStatusAction(
   });
 
   // SMS must NEVER fail or roll back the status change — best-effort only.
-  const smsText = STATUS_SMS[status]?.(order.orderNumber, order.trackingCode);
-  if (options?.sendSms !== false && smsText && order.user?.phone) {
+  if (options?.sendSms !== false && order.user?.phone) {
+    const phone = order.user.phone;
+    const n = order.orderNumber;
     try {
-      await getSmsProvider().send(order.user.phone, smsText);
+      if (status === OrderStatus.SHIPPED && options?.ship) {
+        const { courierPhone, trackingCode, isTehran } = options.ship;
+        if (isTehran && courierPhone) {
+          await sendShippedTehran(phone, n, courierPhone.trim());
+        } else if (!isTehran && trackingCode) {
+          await sendShippedPost(phone, n, trackingCode.trim());
+        }
+      } else if (status === OrderStatus.PROCESSING && order.status === OrderStatus.PAID) {
+        // PAID → PROCESSING means "approved by admin".
+        await sendOrderApproved(phone, n);
+      } else if (status === OrderStatus.PROCESSING) {
+        // Already approved → "preparing" notification (e.g. PAID→PROCESSING retry).
+        await sendOrderPreparing(phone, n);
+      } else {
+        const smsText = STATUS_SMS[status]?.(n, order.trackingCode);
+        if (smsText) {
+          await sendPlainSms("STATUS_OTHER", phone, smsText);
+        }
+      }
     } catch (e) {
       console.error("Order status SMS failed", e);
     }

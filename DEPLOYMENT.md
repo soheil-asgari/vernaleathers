@@ -128,7 +128,10 @@ sudo -u deploy PATH=/opt/node/bin:$PATH /var/www/verna/deploy.sh
 | `AUTH_SECRET` | `openssl rand -hex 32` |
 | `ZARINPAL_MERCHANT_ID` / `ZARINPAL_SANDBOX` | کد پذیرندگی و `true` تا go-live |
 | `CRON_SECRET` | `openssl rand -hex 32` |
-| `SMS_*` / `KAVENEGAR_*` | در صورت فعال‌سازی پیامک |
+| `SMSIR_API_KEY` | کلید API پنل sms.ir (خالی = پیامک فقط در لاگ کنسول) |
+| `SMSIR_LINE_NUMBER` | خط ارسال پیش‌فرض: `30002108004940` |
+| `ADMIN_NOTIFY_PHONE` | موبایل مدیر برای اطلاع‌رسانی سفارش جدید |
+| `SMSIR_TPL_*` | شناسه‌های قالب پیامک از پنل sms.ir (ورود/ثبت‌نام/فراموشی رمز، یادآوری سبد، ثبت سفارش مشتری/مدیر، تأیید، آماده‌سازی، ارسال تهران/شهرستان) |
 
 > ⚠️ هر خط باید به شکل `KEY="value"` باشد. خطوط اضافی (مثل دستورات تست) باعث شکست `source .env` و توقف deploy می‌شوند.
 > فایل را با `nano` ویرایش کنید و مقدارها را در نقل‌قول دوتایی بگذارید.

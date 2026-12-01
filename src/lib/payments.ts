@@ -4,6 +4,7 @@ import { prisma } from "./prisma";
 import { getZarinpalConfig, paymentRequest, paymentVerify, startPayUrl } from "./zarinpal";
 import { PaymentStatus, OrderStatus } from "./constants";
 import { getSmsProvider } from "./sms";
+import { sendOrderPlacedCustomer, notifyAdminNewOrder } from "./notifications";
 import { formatPrice } from "./formatPrice";
 
 /** PENDING orders older than this have their stock reservation released. */
@@ -191,20 +192,19 @@ export async function handlePaymentCallback(
     throw err;
   }
 
-  // Order confirmation SMS (dev provider logs to console).
+  // Order confirmation SMS: customer (#NAME#, #ORDER_ID#) + admin (#ORDER_ID#,
+  // #NAME#, #AMOUNT#). Templates configured via SMSIR_TPL_ORDER_PLACED /
+  // SMSIR_TPL_ORDER_ADMIN. Never fails the payment flow.
   try {
     if (payment.order.userId) {
       const user = await prisma.user.findUnique({ where: { id: payment.order.userId } });
       if (user) {
-        await getSmsProvider().send(
-          user.phone,
-          `ورنا: سفارش ${payment.order.orderNumber} به مبلغ ${formatPrice(payment.order.total)} با موفقیت پرداخت شد.`
-        );
+        await sendOrderPlacedCustomer(user.phone, user.name, payment.order.orderNumber);
+        await notifyAdminNewOrder(payment.order.orderNumber, user.name, payment.order.total);
       }
     }
   } catch (err) {
-    // Never fail the payment flow on SMS errors.
-    console.error("[SMS] confirmation failed:", err instanceof Error ? err.message : err);
+    console.error("[SMS] order-placed notification failed:", err instanceof Error ? err.message : err);
   }
 
   return { ok: true, orderNumber: payment.order.orderNumber, refId: verify.refId };

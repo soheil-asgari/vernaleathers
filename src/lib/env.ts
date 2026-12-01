@@ -46,10 +46,22 @@ const schema = z.object({
   // Cron
   CRON_SECRET: z.string().optional(),
 
-  // SMS
-  SMS_PROVIDER: z.string().optional(),
-  KAVENEGAR_API_KEY: z.string().optional(),
-  KAVENEGAR_SENDER: z.string().optional(),
+  // SMS (sms.ir)
+  SMSIR_API_KEY: z.string().optional(),
+  SMSIR_LINE_NUMBER: z.string().default("30002108004940"),
+  ADMIN_NOTIFY_PHONE: z.string().optional(),
+
+  // sms.ir template IDs (created in the sms.ir panel)
+  SMSIR_TPL_LOGIN_OTP: z.string().optional(),
+  SMSIR_TPL_REGISTER_OTP: z.string().optional(),
+  SMSIR_TPL_FORGOT_OTP: z.string().optional(),
+  SMSIR_TPL_CART_REMINDER: z.string().optional(),
+  SMSIR_TPL_ORDER_PLACED: z.string().optional(),
+  SMSIR_TPL_ORDER_ADMIN: z.string().optional(),
+  SMSIR_TPL_ORDER_APPROVED: z.string().optional(),
+  SMSIR_TPL_ORDER_PREPARING: z.string().optional(),
+  SMSIR_TPL_SHIPPED_TEHRAN: z.string().optional(),
+  SMSIR_TPL_SHIPPED_POST: z.string().optional(),
 
   // Seed-only: initial admin credentials. Not required at app runtime —
   // only consumed by `prisma/seed.ts` (validated there via this helper).

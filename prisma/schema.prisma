@@ -237,6 +237,21 @@ model StockAdjustment {
   @@index([variantId])
 }
 
+// Outbound SMS attempt log (observability; params are NOT secrets — OTP codes
+// are never written here, only template parameter keys for non-OTP events).
+model SmsLog {
+  id         String   @id @default(cuid())
+  phone      String
+  event      String // LOGIN_OTP | REGISTER_OTP | FORGOT_OTP | CART_REMINDER | ORDER_* | SHIPPED_* | STATUS_OTHER
+  ok         Boolean
+  error      String?
+  paramsJson String?
+  createdAt  DateTime @default(now())
+
+  @@index([event, createdAt])
+  @@index([phone])
+}
+
 model DiscountCode {
   id        String       @id @default(cuid())
   code      String       @unique
