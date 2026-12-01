@@ -1,22 +1,19 @@
 import type { MetadataRoute } from "next";
 
 /**
- * While NEXT_PUBLIC_ENV is not "production" the whole site is noindex
- * (staging). Go-live: set NEXT_PUBLIC_ENV=production and rebuild.
+ * robots.txt for crawlers. Public pages are always allowed; private,
+ * account, checkout and API routes are disallowed. Staging noindex is
+ * enforced separately via metadata in layout.tsx (robots: index:false),
+ * not by blocking the whole site here — that previously broke Search
+ * Console's sitemap fetch.
  */
 export default function robots(): MetadataRoute.Robots {
-  const isProduction = process.env.NEXT_PUBLIC_ENV === "production";
-  if (!isProduction) {
-    return {
-      rules: [{ userAgent: "*", disallow: "/" }],
-    };
-  }
   return {
     rules: [
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/account", "/checkout", "/api", "/payment"],
+        disallow: ["/admin", "/account", "/checkout", "/api", "/payment", "/auth", "/cart", "/wishlist"],
       },
     ],
     sitemap: "https://vernaleathers.ir/sitemap.xml",
