@@ -10,7 +10,7 @@ export function revalidateStorefrontForProductChange(slug?: string | null) {
   revalidatePath("/products");
   revalidatePath("/men");
   revalidatePath("/women");
-  if (slug) revalidatePath(`/${slug}`);
+  if (slug) revalidatePath(`/product/${slug}`);
 }
 
 /** Revalidate everything affected by category create/update/delete/reorder. */
