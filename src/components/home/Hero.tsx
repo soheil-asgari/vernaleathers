@@ -1,10 +1,11 @@
 "use client";
 
+import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { ProductImage } from "@/components/ui/ProductImage";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -23,6 +24,7 @@ export function Hero({
   // Only the homepage pulls the hero up behind the transparent header;
   // other pages that reuse Hero keep normal flow.
   const pullUp = pathname === "/";
+  const [imageFailed, setImageFailed] = useState(false);
   const scrollToContent = () => {
     window.scrollTo({ top: window.innerHeight, behavior: "smooth" });
   };
@@ -33,23 +35,26 @@ export function Hero({
         pullUp ? "-mt-16" : ""
       }`}
     >
-      {/* Background placeholder with dark gold gradient until real photos exist */}
+      {/* Full-bleed hero background with slow zoom; pure CSS gold-glow fallback if the image is missing */}
       <motion.div
         initial={{ scale: 1.08, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 2.4, ease }}
-        className="absolute inset-0"
+        className="absolute inset-0 bg-background"
         aria-hidden
       >
-        <div className="h-full w-full opacity-35">
-          <ProductImage
-            src={null}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_60%_at_50%_45%,rgba(201,162,75,0.18)_0%,rgba(138,109,43,0.08)_45%,transparent_75%)]" />
+        {!imageFailed && (
+          <Image
+            src="/images/hero.jpg"
             alt=""
-            width={1600}
-            height={900}
-            className="h-full w-full rounded-none border-0 object-cover"
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-center"
+            onError={() => setImageFailed(true)}
           />
-        </div>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/55 to-background/35" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(11,11,11,0.75)_100%)]" />
       </motion.div>
