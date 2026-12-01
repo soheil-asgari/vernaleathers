@@ -40,6 +40,12 @@ export function ProductImage({
     );
   }
 
+  // Uploaded files under /uploads/ are served directly by Nginx (immutable,
+  // 1-year cache). Routing them through /_next/image makes the optimizer
+  // re-fetch them via Node's static handler, which 400s during deploy windows
+  // — so skip optimization for them (same policy as GalleryManager).
+  const unoptimized = src.startsWith("/uploads/");
+
   return (
     <Image
       src={src}
@@ -48,6 +54,7 @@ export function ProductImage({
       height={height}
       priority={priority}
       loading={priority ? undefined : "lazy"}
+      unoptimized={unoptimized}
       className={cn("rounded-lg object-cover", className)}
     />
   );
