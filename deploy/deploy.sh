@@ -31,7 +31,9 @@ fail() { echo "DEPLOY FAILED: $*" >&2; exit 1; }
 echo "==> 1/7 git pull --ff-only"
 cd "$REPO"
 [ -n "$(git status --porcelain)" ] && fail "repo tree is dirty — resolve manually, no auto-stash"
-git pull --ff-only || fail "not fast-forward; resolve locally and push"
+if ! git pull --ff-only; then
+  fail "git pull failed (diverged history, auth, or network) — fix locally and push; nothing was changed"
+fi
 
 COMMIT=$(git rev-parse --short HEAD)
 STAMP=$(date +%Y%m%d-%H%M%S)
