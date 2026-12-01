@@ -34,7 +34,14 @@ const schema = z.object({
   STORAGE_DRIVER: z.enum(["local", "supabase"]).default("local"),
 
   // App
-  APP_URL: z.string().url().default("http://localhost:5000"),
+  APP_URL: z
+    .string()
+    .url()
+    .default("http://localhost:5000")
+    .refine(
+      (v) => process.env.NODE_ENV !== "production" || !/localhost|127\.0\.0\.1/.test(v),
+      "APP_URL در production نمی‌تواند localhost باشد (پشت Nginx)."
+    ),
   NEXT_PUBLIC_SITE_URL: z.string().url().optional(),
   // Deployment stage: staging (noindex) or production. Set at build time.
   NEXT_PUBLIC_ENV: z.enum(["staging", "production"]).default("staging"),

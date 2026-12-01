@@ -25,6 +25,11 @@ export NODE_OPTIONS="--max-old-space-size=1536"
 set -a; source "$SHARED/.env"; set +a
 export NEXT_PUBLIC_ENV="${NEXT_PUBLIC_ENV:-staging}"
 export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://vernaleathers.ir}"
+# Refuse to ship a release that would redirect users (login, payment callback)
+# to localhost — a common .env editing mistake.
+case "$APP_URL$NEXT_PUBLIC_SITE_URL" in
+  *localhost*|*127.0.0.1*) fail "APP_URL / NEXT_PUBLIC_SITE_URL point at localhost — fix .env" ;;
+esac
 
 fail() { echo "DEPLOY FAILED: $*" >&2; exit 1; }
 

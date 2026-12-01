@@ -224,11 +224,12 @@ free -m
 
 قالب در [`deploy/crontab`](deploy/crontab)؛ با `crontab -l` ببینید.
 
-| زمان | کار |
-|---|---|
-| هر ۵ دقیقه | فراخوانی `/api/cron/release-orders` با هدر `Authorization: Bearer $CRON_SECRET` (آزادسازی موجودی سفارش‌های معلق) |
-| یکشنبه ۰۳:۰۰ | آرشیو `shared/uploads` → `uploads-YYYYMMDD.tar.gz` (۴ نسخهٔ آخر نگه داشته می‌شود) |
-| هر روز ۰۴:۰۰ | حذف لاگ‌های `verna-*.log` قدیمی‌تر از ۳۰ روز |
+| زمان | کار | اسکریپت |
+|---|---|---|
+| هر ۵ دقیقه | فراخوانی `/api/cron/release-orders` با هدر `Authorization: Bearer $CRON_SECRET` (آزادسازی موجودی سفارش‌های معلق). فقط پاسخ‌های غیر-۲۰۰ در `/var/log/verna-cron.log` ثبت می‌شوند. | [`cron-release-orders.sh`](deploy/cron-release-orders.sh) |
+| یکشنبه ۰۳:۰۰ | آرشیو `shared/uploads` → `uploads-YYYYMMDD.tar.gz` (۴ نسخهٔ آخر نگه داشته می‌شود). لاگ در `/var/log/verna-backup.log` | [`backup-uploads.sh`](deploy/backup-uploads.sh) |
+
+چرخش لاگ‌ها (`verna-*.log`) توسط logrotate با قالب [`deploy/logrotate-verna`](deploy/logrotate-verna) انجام می‌شود (هفتگی، ۸ نسخه، فشرده).
 
 گواهی TLS: `certbot renew` توسط systemd timer اجرا می‌شود و بعد از تمدید، Nginx با hook reload می‌شود. تست: `certbot renew --dry-run`.
 
