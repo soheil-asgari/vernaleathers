@@ -53,7 +53,9 @@ function FilterBody({ facets, onClose }: FilterPanelProps) {
     const next = current.includes(value)
       ? current.filter((v) => v !== value)
       : [...current, value];
-    apply({ [key]: next.length ? next.join(",") : undefined } as never);
+    // Pass the array — buildCatalogQuery joins it; joining here too would
+    // hand it a string and crash on patch[key].join inside the builder.
+    apply({ [key]: next } as never);
   };
 
   return (
