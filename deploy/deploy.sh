@@ -59,8 +59,9 @@ ln -sfn "$SHARED/uploads" "$NEW/server/public/uploads"
 chown -R "$APP_USER:$APP_USER" "$NEW"
 
 echo "==> 6/7 switch current symlink + restart"
+PREV=$(readlink -f "$BASE/current" || true)
 ln -sfn "$NEW" "$BASE/current"
-sudo -n systemctl restart "$SERVICE"
+sudo -n systemctl restart "$SERVICE" || true  # health check below decides rollback
 
 echo "==> 7/7 health check"
 HEALTH_URL="http://127.0.0.1:3000/api/health"
@@ -80,8 +81,7 @@ if [ "$OK" = "1" ]; then
   ls -1dt "$RELEASES"/* | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
   echo "DEPLOY SUCCESS: $NEW"
 else
-  PREV=$(ls -1dt "$RELEASES"/* | grep -v "$NEW" | head -n 1 || true)
-  if [ -n "$PREV" ]; then
+  if [ -n "$PREV" ] && [ -d "$PREV" ]; then
     echo "HEALTH FAILED — rolling back to $PREV"
     ln -sfn "$PREV" "$BASE/current"
     sudo -n systemctl restart "$SERVICE"
