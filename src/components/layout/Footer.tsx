@@ -81,14 +81,22 @@ export async function Footer() {
         <div>
           <p className="mb-4 font-bold text-foreground">خبرنامه ورنا</p>
           <NewsletterForm />
+          {/* Enamad official seal — code must remain unmodified per enamad.ir */}
           <div className="mt-8 flex items-center gap-3">
-            <div
-              role="img"
-              aria-label="نماد اعتماد الکترونیکی (اینماد)"
-              className="flex h-16 w-16 items-center justify-center rounded-lg border border-elevated bg-elevated text-center text-[10px] text-muted"
+            <a
+              referrerPolicy="origin"
+              target="_blank"
+              href="https://trustseal.enamad.ir/?id=9019297&Code=dQF9G4S3QJUDYn0Clo5EvaeZ2J1KzyXW"
             >
-              اینماد
-            </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                referrerPolicy="origin"
+                src="https://trustseal.enamad.ir/logo.aspx?id=9019297&Code=dQF9G4S3QJUDYn0Clo5EvaeZ2J1KzyXW"
+                alt="نماد اعتماد الکترونیکی (اینماد)"
+                style={{ cursor: "pointer" }}
+                {...{ code: "dQF9G4S3QJUDYn0Clo5EvaeZ2J1KzyXW" }}
+              />
+            </a>
             <div
               role="img"
               aria-label="نماد ساماندهی"
