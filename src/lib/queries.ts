@@ -22,6 +22,8 @@ export async function getFeaturedProducts(limit = 8) {
     include: {
       category: { select: { name: true, slug: true } },
       images: { orderBy: { sortOrder: "asc" }, take: 1 },
+      // ProductCard's quick-add needs variants to determine stock availability.
+      variants: { select: { id: true, color: true, stock: true, priceOverride: true } },
     },
     orderBy: { createdAt: "desc" },
     take: limit,
@@ -34,6 +36,8 @@ export async function getNewArrivals(limit = 8) {
     include: {
       category: { select: { name: true, slug: true } },
       images: { orderBy: { sortOrder: "asc" }, take: 1 },
+      // ProductCard's quick-add needs variants to determine stock availability.
+      variants: { select: { id: true, color: true, stock: true, priceOverride: true } },
     },
     orderBy: { createdAt: "desc" },
     take: limit,
