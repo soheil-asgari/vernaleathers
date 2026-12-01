@@ -10,6 +10,7 @@ import { ProductImage } from "@/components/ui/ProductImage";
 import { Spinner } from "@/components/ui/Spinner";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { slugifyFa } from "@/lib/textClient";
+import { alert } from "@/components/ui/Alert";
 import { saveProductAction, uploadProductImagesAction, deleteProductImageByUrlAction, type ProductEditorData } from "./actions";
 
 interface Props {
@@ -35,10 +36,13 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
       const res = await saveProductAction(form);
       setSaving(false);
       if (!res.ok) {
-        toast.show(res.error ?? "ذخیره ناموفق بود.", "error");
+        await alert.error("ذخیره نشد.", res.error ?? "خطایی رخ داد. دوباره تلاش کنید.");
         return;
       }
-      toast.show(isNew ? "محصول ساخته شد." : "تغییرات ذخیره شد.", "success");
+      await alert.success(
+        isNew ? "محصول اضافه شد." : "تغییرات ذخیره شد.",
+        isNew ? "محصول جدید با موفقیت ثبت شد." : undefined
+      );
       if (isNew && res.productId) {
         router.push(`/admin/products/${res.productId}`);
       } else {
@@ -55,14 +59,14 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
     const res = await uploadProductImagesAction(fd);
     setUploading(false);
     if (!res.ok || !res.urls) {
-      toast.show(res.error ?? "آپلود ناموفق بود.", "error");
+      await alert.error("آپلود تصویر ناموفق بود.", res.error ?? "خطایی رخ داد. دوباره تلاش کنید.");
       return;
     }
     setForm((f) => ({
       ...f,
       images: [...f.images, ...res.urls!.map((url) => ({ url, alt: f.name }))],
     }));
-    toast.show(`${res.urls.length} تصویر آپلود شد.`, "success");
+    await alert.success("تصاویر آپلود شد.", `${res.urls.length} تصویر با موفقیت بارگذاری شد.`);
   };
 
   const moveImage = (idx: number, dir: -1 | 1) => {

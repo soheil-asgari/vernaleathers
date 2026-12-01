@@ -48,7 +48,10 @@ const icons: Record<ToastType, React.ReactNode> = {
 };
 
 export function Toaster() {
+  const [mounted, setMounted] = React.useState(false);
   const [, force] = useForceUpdate();
+
+  useEffect(() => setMounted(true), []);
 
   // Subscribe to the toast store.
   useEffect(() => {
@@ -58,6 +61,8 @@ export function Toaster() {
       listeners = listeners.filter((l) => l !== listener);
     };
   }, [force]);
+
+  if (!mounted) return null;
 
   return createPortal(
     <div
