@@ -17,6 +17,8 @@ SERVICE=verna
 KEEP_RELEASES=3
 NODE=/opt/node/bin
 export PATH="$NODE:$PATH"
+# read-only deploy key lives outside the repo
+export GIT_SSH_COMMAND="ssh -F $BASE/.ssh/config"
 export NODE_OPTIONS="--max-old-space-size=1536"
 
 # NEXT_PUBLIC_* are inlined at build time from the shared .env
