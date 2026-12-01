@@ -18,6 +18,16 @@ export interface NavCategoryGroup {
   children: { name: string; slug: string }[];
 }
 
+/** Parent categories with a dedicated landing route (fall back to /category/<slug>). */
+const GROUP_ROUTES: Record<string, string> = {
+  "mens-bags": "/men",
+  "womens-bags": "/women",
+};
+
+function groupHref(slug: string): string {
+  return GROUP_ROUTES[slug] ?? `/category/${slug}`;
+}
+
 export function Header({
   categoryGroups,
   signedIn,
@@ -157,7 +167,7 @@ export function Header({
                   onMouseEnter={() => openMegaMenu(group.slug)}
                   onMouseLeave={scheduleClose}
                 >
-                  <Link href={`/${group.slug}`} className={cn(navLink, "flex items-center gap-1")}>
+                  <Link href={groupHref(group.slug)} className={cn(navLink, "flex items-center gap-1")}>
                     {group.name}
                     <ChevronDown size={14} className={cn("transition-transform", openMega === group.slug && "rotate-180")} aria-hidden />
                   </Link>
@@ -233,7 +243,7 @@ export function Header({
                           ))}
                         </ul>
                         <Link
-                          href={`/${group.slug}`}
+                          href={groupHref(group.slug)}
                           className="mt-6 inline-block text-sm text-gold underline-offset-4 hover:underline"
                         >
                           مشاهده همه {group.name}
@@ -264,7 +274,7 @@ export function Header({
                   </li>
                 ))}
                 <li>
-                  <Link href={`/${group.slug}`} className="py-1 text-sm text-gold">
+                  <Link href={groupHref(group.slug)} className="py-1 text-sm text-gold">
                     همه {group.name}
                   </Link>
                 </li>

@@ -5,8 +5,8 @@ import { NewsletterForm } from "./NewsletterForm";
 
 const quickLinks = [
   { href: "/products", label: "همه محصولات" },
-  { href: "/categories/mens-bags", label: "کیف مردانه" },
-  { href: "/categories/womens-bags", label: "کیف زنانه" },
+  { href: "/men", label: "کیف مردانه" },
+  { href: "/women", label: "کیف زنانه" },
   { href: "/about", label: "درباره ما" },
   { href: "/contact", label: "تماس با ما" },
 ];

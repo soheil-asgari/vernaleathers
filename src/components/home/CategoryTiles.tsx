@@ -6,12 +6,12 @@ import { Reveal } from "./Reveal";
 export function CategoryTiles() {
   const tiles = [
     {
-      href: "/categories/mens-bags",
+      href: "/men",
       title: "کیف مردانه",
       subtitle: "کوله، دوشی، اداری و لپ‌تاپ",
     },
     {
-      href: "/categories/womens-bags",
+      href: "/women",
       title: "کیف زنانه",
       subtitle: "دستی، دوشی، کوله و کیف پول",
     },
