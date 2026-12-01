@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Phone, Mail, MapPin, ShieldCheck } from "lucide-react";
 import { NewsletterForm } from "./NewsletterForm";
+import { getSettings } from "@/lib/settings";
 
 const quickLinks = [
   { href: "/products", label: "همه محصولات" },
@@ -17,7 +18,8 @@ const serviceLinks = [
   { href: "/guide", label: "راهنمای خرید" },
 ];
 
-export function Footer() {
+export async function Footer() {
+  const settings = await getSettings();
   return (
     <footer className="border-t border-elevated bg-surface">
       <div className="container-site grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-4">
@@ -62,15 +64,15 @@ export function Footer() {
           <ul className="mt-5 flex flex-col gap-2 text-sm text-muted">
             <li className="flex items-center gap-2">
               <Phone size={15} className="text-gold" aria-hidden />
-              ۰۲۱-۰۰۰۰۰۰۰۰
+              {settings.supportPhone}
             </li>
             <li className="flex items-center gap-2">
               <Mail size={15} className="text-gold" aria-hidden />
-              info@verna.example
+              {settings.supportEmail}
             </li>
             <li className="flex items-center gap-2">
               <MapPin size={15} className="text-gold" aria-hidden />
-              تهران، ایران
+              {settings.storeAddress}
             </li>
           </ul>
         </nav>

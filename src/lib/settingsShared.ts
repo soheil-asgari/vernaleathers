@@ -28,6 +28,8 @@ export interface StoreSettings {
   showGallery: boolean;
   /** Instagram profile URL for the "ورنا در قاب" gallery links (empty = no links). */
   instagramUrl: string;
+  /** Workshop / store address shown on the contact page and footer. */
+  storeAddress: string;
   /** Ordered gallery images as JSON: GalleryImage[] (max 6). */
   galleryImages: string;
 }

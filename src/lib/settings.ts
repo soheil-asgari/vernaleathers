@@ -34,6 +34,7 @@ const DEFAULTS: StoreSettings = {
   showTestimonials: true,
   showGallery: true,
   instagramUrl: "",
+  storeAddress: "تهران، خیابان ولیعصر، کوچه صنعت، پلاک ۱۲",
   galleryImages: "[]",
 };
 

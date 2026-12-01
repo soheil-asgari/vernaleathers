@@ -31,9 +31,8 @@ export function Hero({
 
   return (
     <section
-      className={`relative flex h-[100svh] min-h-[560px] flex-col overflow-hidden ${
-        pullUp ? "-mt-16" : ""
-      }`}
+      className={`relative flex h-[100svh] min-h-[560px] flex-col overflow-hidden ${pullUp ? "-mt-16" : ""
+        }`}
     >
       {/* Full-bleed hero background with slow zoom; pure CSS gold-glow fallback if the image is missing */}
       <motion.div
@@ -148,7 +147,7 @@ export function Hero({
           transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
           className="flex flex-col items-center gap-1"
         >
-          <span className="text-[11px] tracking-widest">کاوش کنید</span>
+          <span className="text-[30px] tracking-widest ">بیشتر</span>
           <ChevronDown size={18} aria-hidden />
         </motion.span>
       </motion.button>

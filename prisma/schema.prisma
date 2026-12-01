@@ -51,6 +51,15 @@ model Setting {
   value String
 }
 
+// Editable storefront pages (about, contact, shipping, returns, guide).
+// slug matches STATIC_PAGES in src/lib/staticPagesShared.ts.
+model StaticPage {
+  slug      String   @id
+  title     String
+  bodyHtml  String
+  updatedAt DateTime @updatedAt
+}
+
 model Category {
   id        String     @id @default(cuid())
   name      String

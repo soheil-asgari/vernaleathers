@@ -26,6 +26,7 @@ export interface SettingsFormValues {
   showTestimonials: boolean;
   showGallery: boolean;
   instagramUrl: string;
+  storeAddress: string;
   galleryImages: string;
   zarinpalStatus: string;
 }
@@ -60,6 +61,7 @@ export function SettingsForm({ settings }: { settings: SettingsFormValues }) {
       showTestimonials: formData.get("showTestimonials") === "on" ? "true" : "false",
       showGallery: formData.get("showGallery") === "on" ? "true" : "false",
       instagramUrl: String(formData.get("instagramUrl") ?? "").trim(),
+      storeAddress: String(formData.get("storeAddress") ?? "").trim(),
     };
     if (!values.storeName) return setError("نام فروشگاه را وارد کنید.");
     if (!values.supportPhone) return setError("شماره پشتیبانی را وارد کنید.");
@@ -98,6 +100,11 @@ export function SettingsForm({ settings }: { settings: SettingsFormValues }) {
             <label htmlFor="supportEmail" className={label}>ایمیل پشتیبانی</label>
             <input id="supportEmail" name="supportEmail" defaultValue={settings.supportEmail} className={field} dir="ltr" />
           </div>
+        </div>
+        <div>
+          <label htmlFor="storeAddress" className={label}>آدرس فروشگاه</label>
+          <textarea id="storeAddress" name="storeAddress" defaultValue={settings.storeAddress} rows={2} className="w-full rounded-lg border border-elevated bg-elevated/60 p-3 text-sm text-foreground focus:border-gold focus:outline-none" />
+          <p className="mt-1 text-[11px] text-muted">در صفحه تماس با ما و فوتر نمایش داده می‌شود.</p>
         </div>
       </section>
 
