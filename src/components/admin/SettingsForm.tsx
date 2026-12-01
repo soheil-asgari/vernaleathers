@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { updateSettingsAction } from "@/app/(admin)/admin/settings/actions";
 import { toast } from "@/components/ui/Toast";
 import { formatPrice } from "@/lib/formatPrice";
+import { GalleryManager } from "@/components/admin/GalleryManager";
+import { parseGalleryImages } from "@/lib/settings";
 
 export interface SettingsFormValues {
   storeName: string;
@@ -23,6 +25,8 @@ export interface SettingsFormValues {
   showNewArrivals: boolean;
   showTestimonials: boolean;
   showGallery: boolean;
+  instagramUrl: string;
+  galleryImages: string;
   zarinpalStatus: string;
 }
 
@@ -55,6 +59,7 @@ export function SettingsForm({ settings }: { settings: SettingsFormValues }) {
       showNewArrivals: formData.get("showNewArrivals") === "on" ? "true" : "false",
       showTestimonials: formData.get("showTestimonials") === "on" ? "true" : "false",
       showGallery: formData.get("showGallery") === "on" ? "true" : "false",
+      instagramUrl: String(formData.get("instagramUrl") ?? "").trim(),
     };
     if (!values.storeName) return setError("نام فروشگاه را وارد کنید.");
     if (!values.supportPhone) return setError("شماره پشتیبانی را وارد کنید.");
@@ -173,6 +178,15 @@ export function SettingsForm({ settings }: { settings: SettingsFormValues }) {
         <div>
           <label htmlFor="heroSubtitle" className={label}>زیرتیتر (Hero)</label>
           <textarea id="heroSubtitle" name="heroSubtitle" defaultValue={settings.heroSubtitle} rows={2} className="w-full rounded-lg border border-elevated bg-elevated/60 p-3 text-sm text-foreground focus:border-gold focus:outline-none" />
+        </div>
+        <div>
+          <label htmlFor="instagramUrl" className={label}>آدرس صفحه اینستاگرام (برای گالری «ورنا در قاب»)</label>
+          <input id="instagramUrl" name="instagramUrl" defaultValue={settings.instagramUrl} dir="ltr" placeholder="https://instagram.com/verna.leather" className={field} />
+          <p className="mt-1 text-[11px] text-muted">در صورت خالی بودن، تصاویر گالری لینک نخواهند بود.</p>
+        </div>
+        <div>
+          <label className={label}>گالری «ورنا در قاب»</label>
+          <GalleryManager initialImages={parseGalleryImages(settings.galleryImages)} />
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {checkbox("showFeatured", "نمایش بخش «منتخب فروشگاه»", settings.showFeatured)}

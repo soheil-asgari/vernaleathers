@@ -26,7 +26,7 @@ export default async function HomePage() {
       <NewArrivalsServer />
       <BrandStory />
       <Testimonials />
-      <GalleryStrip />
+      <GalleryStrip settings={settings} />
       <NewsletterCta />
     </>
   );

@@ -28,6 +28,35 @@ export interface StoreSettings {
   showNewArrivals: boolean;
   showTestimonials: boolean;
   showGallery: boolean;
+  /** Instagram profile URL for the "ورنا در قاب" gallery links (empty = no links). */
+  instagramUrl: string;
+  /** Ordered gallery images as JSON: GalleryImage[] (max 6). */
+  galleryImages: string;
+}
+
+export interface GalleryImage {
+  url: string;
+  alt: string;
+}
+
+/** Parse the gallery JSON setting; invalid entries are dropped, capped at 6. */
+export function parseGalleryImages(json: string): GalleryImage[] {
+  try {
+    const raw: unknown = JSON.parse(json);
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter(
+        (it): it is GalleryImage =>
+          !!it &&
+          typeof it === "object" &&
+          typeof (it as GalleryImage).url === "string" &&
+          (it as GalleryImage).url !== ""
+      )
+      .slice(0, 6)
+      .map((it) => ({ url: it.url, alt: typeof it.alt === "string" ? it.alt : "" }));
+  } catch {
+    return [];
+  }
 }
 
 const DEFAULTS: StoreSettings = {
@@ -48,6 +77,8 @@ const DEFAULTS: StoreSettings = {
   showNewArrivals: true,
   showTestimonials: true,
   showGallery: true,
+  instagramUrl: "",
+  galleryImages: "[]",
 };
 
 const NUMERIC_KEYS = new Set([

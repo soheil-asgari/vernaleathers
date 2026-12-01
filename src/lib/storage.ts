@@ -12,9 +12,15 @@ import { getEnv } from "./env";
  * the same interface.
  */
 
+/** Image processor applied to uploads before persisting. */
+export type ImageProcessor = (
+  data: Buffer,
+  mimeType: string
+) => Promise<{ buffer: Buffer; ext: string }>;
+
 export interface StorageDriver {
   /** Persist a buffer and return its public URL path. */
-  save(data: Buffer, originalName: string, mimeType: string): Promise<string>;
+  save(data: Buffer, originalName: string, mimeType: string, process?: ImageProcessor): Promise<string>;
   /** Delete a stored object by URL path (best-effort). */
   remove(url: string): Promise<void>;
 }
@@ -71,8 +77,8 @@ function safeName(originalName: string, ext: string): string {
 class LocalDiskDriver implements StorageDriver {
   constructor(private readonly baseDir: string, private readonly urlPrefix: string) {}
 
-  async save(data: Buffer, originalName: string, mimeType: string): Promise<string> {
-    const { buffer, ext } = await processImage(data, mimeType);
+  async save(data: Buffer, originalName: string, mimeType: string, processImageFn: ImageProcessor = processImage): Promise<string> {
+    const { buffer, ext } = await processImageFn(data, mimeType);
     const name = safeName(originalName, ext);
     const dir = path.join(process.cwd(), this.baseDir);
     await mkdir(dir, { recursive: true });
@@ -126,8 +132,8 @@ class SupabaseDriver implements StorageDriver {
     return url.slice(idx + marker.length);
   }
 
-  async save(data: Buffer, originalName: string, _mimeType: string): Promise<string> {
-    const { buffer, ext } = await processImage(data, _mimeType);
+  async save(data: Buffer, originalName: string, _mimeType: string, processImageFn: ImageProcessor = processImage): Promise<string> {
+    const { buffer, ext } = await processImageFn(data, _mimeType);
     const name = safeName(originalName, ext);
     const client = getSupabaseClient();
     const { error } = await client.storage.from(this.bucket).upload(name, buffer, {
@@ -156,6 +162,18 @@ export function getStorage(): StorageDriver {
   const env = getEnv();
   if (env.STORAGE_DRIVER === "supabase") return new SupabaseDriver(SUPABASE_PRODUCTS_BUCKET);
   return new LocalDiskDriver("public/uploads", "/uploads");
+}
+
+/**
+ * Process a gallery upload: square 800x800 center crop, converted to WebP.
+ */
+export async function processGalleryImage(data: Buffer): Promise<{ buffer: Buffer; ext: string }> {
+  const buffer = await sharp(data)
+    .rotate() // respect EXIF orientation
+    .resize({ width: 800, height: 800, fit: "cover", position: "centre" })
+    .webp({ quality: 82 })
+    .toBuffer();
+  return { buffer, ext: "webp" };
 }
 
 /** Validate an uploaded file is an image we accept, and under 8 MB. */
