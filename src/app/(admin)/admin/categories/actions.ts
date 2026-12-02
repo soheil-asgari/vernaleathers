@@ -14,7 +14,6 @@ export interface CategoryResult {
 export interface CategoryInput {
   name: string;
   parentId?: string | null;
-  image?: string | null;
 }
 
 function uniqueSlug(name: string): string {
@@ -51,12 +50,13 @@ export async function createCategoryAction(input: CategoryInput): Promise<Catego
     select: { sortOrder: true },
   });
 
+  // Image is managed exclusively via uploadCategoryImageAction after creation.
   const created = await prisma.category.create({
     data: {
       name,
       slug,
       parentId: input.parentId ?? null,
-      image: input.image ?? null,
+      image: null,
       sortOrder: (last?.sortOrder ?? -1) + 1,
     },
   });
@@ -67,7 +67,7 @@ export async function createCategoryAction(input: CategoryInput): Promise<Catego
   return { ok: true };
 }
 
-/** Update a category (name, parent, image). Audited + storefront revalidation. */
+/** Update a category (name, parent). Image is managed exclusively by uploadCategoryImageAction/removeCategoryImageAction. Audited + storefront revalidation. */
 export async function updateCategoryAction(id: string, input: CategoryInput): Promise<CategoryResult> {
   let admin;
   try {
@@ -93,13 +93,15 @@ export async function updateCategoryAction(id: string, input: CategoryInput): Pr
     if (await slugTaken(slug, id)) slug = `${slug}-${Date.now().toString(36)}`;
   }
 
+  // NOTE: intentionally does NOT touch `image` — the tile image is uploaded
+  // immediately via uploadCategoryImageAction; writing input.image here would
+  // reset it to null on every form save.
   const updated = await prisma.category.update({
     where: { id },
     data: {
       name,
       slug,
       parentId: input.parentId ?? null,
-      image: input.image ?? null,
     },
   });
   await audit(admin.id, "UPDATE", "Category", id, { before, after: updated });

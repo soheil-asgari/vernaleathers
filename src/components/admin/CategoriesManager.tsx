@@ -237,9 +237,10 @@ function CategoryForm({
     setError(null);
     const name = String(formData.get("name") ?? "").trim();
     const parentId = String(formData.get("parentId") ?? "") || null;
-    const image = String(formData.get("image") ?? "").trim() || null;
     if (!name) return setError("نام دسته‌بندی را وارد کنید.");
-    onSave({ name, parentId, image }, initial?.id);
+    // Image is not part of this form; it is managed by CategoryImageUploader
+    // (uploadCategoryImageAction) and must never be overwritten here.
+    onSave({ name, parentId, image: null }, initial?.id);
   };
 
   return (
