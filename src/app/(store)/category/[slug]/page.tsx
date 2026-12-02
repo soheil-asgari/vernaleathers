@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CatalogView } from "@/components/catalog/CatalogView";
 import { parseCatalogParams } from "@/lib/catalogParams";
 import { prisma } from "@/lib/prisma";
+import { SITE_URL } from "@/lib/siteUrl";
 
 // Storefront catalog data; ISR keeps it fast and avoids DB access at build time.
 export const revalidate = 300;
@@ -31,6 +32,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function CategoryPage({ params, searchParams }: Props) {
   const category = await prisma.category.findUnique({
     where: { slug: params.slug },
+    include: { parent: true },
   });
   if (!category) notFound();
 
@@ -41,13 +43,42 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   }
   const parsed = parseCatalogParams(sp);
 
+  // BreadcrumbList structured data: خانه → root category → this category.
+  const parent = category.parent;
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "خانه", item: SITE_URL },
+      ...(parent
+        ? [
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: parent.name,
+              item: `${SITE_URL}/category/${parent.slug}`,
+            },
+          ]
+        : []),
+      {
+        "@type": "ListItem",
+        position: parent ? 3 : 2,
+        name: category.name,
+        item: `${SITE_URL}/category/${category.slug}`,
+      },
+    ],
+  };
+
   return (
-    <CatalogView
-      basePath={`/category/${category.slug}`}
-      params={parsed}
-      categorySlug={category.slug}
-      title={category.name}
-      description={`مجموعه ${category.name} چرم طبیعی از فروشگاه ورنا؛ با ضمانت اصالت چرم و ارسال سریع به سراسر کشور.`}
-    />
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      <CatalogView
+        basePath={`/category/${category.slug}`}
+        params={parsed}
+        categorySlug={category.slug}
+        title={category.name}
+        description={`مجموعه ${category.name} چرم طبیعی از فروشگاه ورنا؛ با ضمانت اصالت چرم و ارسال سریع به سراسر کشور.`}
+      />
+    </>
   );
 }

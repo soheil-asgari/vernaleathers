@@ -102,20 +102,23 @@ export default async function ProductPage({ params }: Props) {
     ],
   };
 
+  // Prices are stored in Toman; schema.org requires ISO 4217, so emit IRR
+  // (1 Toman = 10 Rial) at the structured-data boundary.
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
     sku: product.sku,
     description: product.shortDescription,
+    image: product.images.map((img) => (img.url.startsWith("http") ? img.url : `${SITE_URL}${img.url}`)),
     brand: { "@type": "Brand", name: "ورنا" },
     material: product.material,
     color: product.color,
     offers: {
       "@type": "AggregateOffer",
       priceCurrency: "IRR",
-      lowPrice: product.price,
-      highPrice: product.price,
+      lowPrice: product.price * 10,
+      highPrice: product.price * 10,
       offerCount: toFa(product.variants.length),
       availability:
         product.variants.some((v) => v.stock > 0)

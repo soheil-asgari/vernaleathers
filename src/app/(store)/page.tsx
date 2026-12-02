@@ -1,4 +1,5 @@
 import { Hero } from "@/components/home/Hero";
+import { SITE_URL } from "@/lib/siteUrl";
 import { getSettings } from "@/lib/settings";
 import { CategoryTiles } from "@/components/home/CategoryTiles";
 import { FeaturedCarousel } from "@/components/home/FeaturedCarousel";
@@ -14,11 +15,21 @@ import { getFeaturedProducts, getNewArrivals } from "@/lib/queries";
 // Homepage reads featured/new products; ISR keeps it fast without build-time DB access.
 export const revalidate = 300;
 
+// Organization structured data for the homepage (Google knowledge panel).
+const organizationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "ورنا",
+  url: SITE_URL,
+  logo: `${SITE_URL}/logo.jpeg`,
+};
+
 export default async function HomePage() {
   // Homepage hero copy is admin-editable (falls back to built-in defaults).
   const settings = await getSettings();
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }} />
       <Hero title={settings.heroTitle} subtitle={settings.heroSubtitle} />
       <CategoryTiles />
       <FeaturedCarouselServer />
