@@ -88,6 +88,7 @@ export function CartPageClient({
         return;
       }
       setLines((ls) => ls.map((l) => (l.id === line.id ? { ...l, quantity: next } : l)));
+      window.dispatchEvent(new Event("cart:server-changed"));
     } else {
       localSetQuantity(line.productId, line.variantId, next);
       setLines((ls) => ls.map((l) => (l.id === line.id ? { ...l, quantity: next } : l)));
@@ -102,6 +103,7 @@ export function CartPageClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId: line.productId, variantId: line.variantId ?? null }),
       });
+      window.dispatchEvent(new Event("cart:server-changed"));
     } else {
       localRemove(line.productId, line.variantId);
     }
