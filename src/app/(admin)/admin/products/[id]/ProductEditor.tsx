@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/Toast";
@@ -10,6 +10,7 @@ import { ProductImage } from "@/components/ui/ProductImage";
 import { Spinner } from "@/components/ui/Spinner";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { slugifyFa } from "@/lib/textClient";
+import { toFa } from "@/lib/toFa";
 import { alert } from "@/components/ui/Alert";
 import { saveProductAction, uploadProductImagesAction, deleteProductImageByUrlAction, type ProductEditorData } from "./actions";
 
@@ -79,6 +80,17 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
     });
   };
 
+  const dragImage = useRef<number | null>(null);
+  const reorderImage = (from: number, to: number) => {
+    if (from === to) return;
+    setForm((f) => {
+      const imgs = [...f.images];
+      const [moved] = imgs.splice(from, 1);
+      imgs.splice(to, 0, moved);
+      return { ...f, images: imgs };
+    });
+  };
+
   const variantsTotal = form.variants.reduce((s, v) => s + (Number.isInteger(v.stock) ? v.stock : 0), 0);
 
   return (
@@ -137,7 +149,26 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
             </div>
             <ul className="space-y-2" aria-label="فهرست تصاویر">
               {form.images.map((img, i) => (
-                <li key={img.url} className="flex items-center gap-3 rounded-lg border border-elevated p-2">
+                <li
+                  key={img.url}
+                  draggable
+                  onDragStart={() => {
+                    dragImage.current = i;
+                  }}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragImage.current !== null) reorderImage(dragImage.current, i);
+                    dragImage.current = null;
+                  }}
+                  className="flex items-center gap-3 rounded-lg border border-elevated p-2"
+                >
+                  <span
+                    aria-label={`ترتیب تصویر ${i + 1}`}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${i === 0 ? "bg-gold text-background" : "bg-elevated text-muted"}`}
+                  >
+                    {toFa(i + 1)}
+                  </span>
                   <ProductImage src={img.url} alt={img.alt} width={56} height={56} className="h-14 w-14" />
                   {i === 0 && <span className="rounded-full bg-gold/10 px-2 py-0.5 text-xs text-gold">اصلی</span>}
                   <input
@@ -154,6 +185,7 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
                   />
                   <button type="button" onClick={() => moveImage(i, -1)} disabled={i === 0} className="text-muted disabled:opacity-30" aria-label="انتقال به قبل">→</button>
                   <button type="button" onClick={() => moveImage(i, 1)} disabled={i === form.images.length - 1} className="text-muted disabled:opacity-30" aria-label="انتقال به بعد">←</button>
+                  <span className="text-muted" aria-hidden title="برای تغییر ترتیب بکشید">⋮⋮</span>
                   <button
                     type="button"
                     onClick={async () => {
@@ -168,6 +200,7 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
                 </li>
               ))}
             </ul>
+            <p className="text-xs text-muted">تصویر شماره ۱ اصلی است. برای تغییر ترتیب، تصاویر را با موس بکشید و رها کنید.</p>
           </section>
 
           <section className="space-y-4 rounded-xl border border-elevated bg-surface p-5" aria-label="متغیرها">

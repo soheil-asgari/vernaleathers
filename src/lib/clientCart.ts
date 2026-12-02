@@ -72,7 +72,10 @@ export async function addLine(
     localAdd(item, quantity);
     return { ok: true };
   }
-  return addToCartAction(item.productId, item.variantId ?? null, quantity);
+  const res = await addToCartAction(item.productId, item.variantId ?? null, quantity);
+  // Notify Header (and any other listener) so the cart count updates without a page refresh.
+  if (res.ok) window.dispatchEvent(new Event("cart:server-changed"));
+  return res;
 }
 
 export async function removeLine(signedIn: boolean, line: CartLine) {

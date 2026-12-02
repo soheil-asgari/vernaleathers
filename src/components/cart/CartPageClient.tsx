@@ -33,17 +33,42 @@ export function CartPageClient({
   const [codeInput, setCodeInput] = useState("");
   const [checking, setChecking] = useState(false);
 
-  // Guests hydrate from localStorage.
-  useEffect(() => {
-    if (signedIn) return;
-    const local: DBLine[] = readLocalCart().map((l) => ({
+  const toDbLines = (local: CartLine[]): DBLine[] =>
+    local.map((l) => ({
       ...l,
       id: `${l.productId}:${l.variantId ?? "-"}`,
       stock: 99,
       inStock: true,
     }));
-    setLines(local);
+
+  // Guests hydrate from localStorage and stay in sync with cart events.
+  useEffect(() => {
+    if (signedIn) return;
+    setLines(toDbLines(readLocalCart()));
     setMounted(true);
+    const sync = () => setLines(toDbLines(readLocalCart()));
+    window.addEventListener("cart:changed", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("cart:changed", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [signedIn]);
+
+  // Signed-in users refetch /api/cart when a server cart event fires.
+  useEffect(() => {
+    if (!signedIn) return;
+    const sync = async () => {
+      try {
+        const res = await fetch("/api/cart");
+        const data = await res.json();
+        if (Array.isArray(data.lines)) setLines(data.lines as DBLine[]);
+      } catch {
+        /* ignore transient errors */
+      }
+    };
+    window.addEventListener("cart:server-changed", sync);
+    return () => window.removeEventListener("cart:server-changed", sync);
   }, [signedIn]);
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
