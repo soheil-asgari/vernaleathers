@@ -152,7 +152,7 @@ export function Header({
 
             {/* Logo */}
             <Link href="/" className="flex items-center" aria-label="ورنا — صفحه اصلی">
-              <Image src="/logo.jpeg" alt="لوگوی ورنا" width={40} height={40} className="h-10 w-10 rounded-full border border-gold-dark object-cover" priority />
+              <Image src="/logo.jpeg" alt="لوگوی ورنا" width={40} height={40} className="h-12 w-12 rounded-full border border-gold-dark object-cover md:h-10 md:w-10" priority />
               <span className="font-display mr-2 hidden text-2xl font-bold tracking-wide text-gold-light sm:inline">
                 ورنا
               </span>

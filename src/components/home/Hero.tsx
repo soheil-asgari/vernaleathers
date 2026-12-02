@@ -80,7 +80,8 @@ export function Hero({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.5, ease }}
         >
-          <p className="text-xs font-medium tracking-[0.35em] text-gold md:text-sm">
+          {/* No letter-spacing on mobile: it breaks Persian joined text apart. */}
+          <p className="text-xs font-medium text-gold md:text-sm md:tracking-[0.35em]">
             چرم طبیعی — دوخت دست — ضمانت اصالت
           </p>
         </motion.div>
