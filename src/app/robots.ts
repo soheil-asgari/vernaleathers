@@ -1,13 +1,19 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/siteUrl";
 
 /**
- * robots.txt for crawlers. Public pages are always allowed; private,
- * account, checkout and API routes are disallowed. Staging noindex is
- * enforced separately via metadata in layout.tsx (robots: index:false),
- * not by blocking the whole site here — that previously broke Search
- * Console's sitemap fetch.
+ * robots.txt for crawlers. Production: public pages are allowed; private,
+ * account, checkout and API routes are disallowed. Staging
+ * (NEXT_PUBLIC_ENV !== "production"): block the whole site and omit the
+ * sitemap reference.
  */
 export default function robots(): MetadataRoute.Robots {
+  const isProduction = process.env.NEXT_PUBLIC_ENV === "production";
+  if (!isProduction) {
+    return {
+      rules: [{ userAgent: "*", disallow: "/" }],
+    };
+  }
   return {
     rules: [
       {
@@ -16,6 +22,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/admin", "/account", "/checkout", "/api", "/payment", "/auth", "/cart", "/wishlist"],
       },
     ],
-    sitemap: "https://vernaleathers.ir/sitemap.xml",
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   };
 }

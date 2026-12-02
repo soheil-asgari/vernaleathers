@@ -11,6 +11,7 @@ import { TrackProductView } from "@/components/product/TrackProductView";
 import { getProductBySlug, getRelatedProducts } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { toFa } from "@/lib/toFa";
+import { SITE_URL } from "@/lib/siteUrl";
 
 // Product data (price/stock) must stay fresh; revalidate on admin writes too.
 export const revalidate = 300;
@@ -29,19 +30,29 @@ function safeDecode(value: string): string {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const slug = safeDecode(params.slug);
   const product = await prisma.product.findUnique({
-    where: { slug: safeDecode(params.slug) },
-    select: { name: true, seoTitle: true, seoDescription: true, shortDescription: true, sku: true },
+    where: { slug },
+    select: { slug: true, name: true, seoTitle: true, seoDescription: true, shortDescription: true, sku: true },
   });
   if (!product) return { title: "محصول یافت نشد | ورنا" };
+  const canonical = `/product/${product.slug}`;
+  const title = product.seoTitle ?? product.name;
+  // Fallback chain: explicit SEO description → short description → generic copy.
+  const description =
+    product.seoDescription ??
+    product.shortDescription ??
+    `${product.name} — کیف چرم طبیعی از فروشگاه ورنا با ضمانت اصالت چرم و ارسال سریع به سراسر ایران.`;
   return {
-    title: `${product.seoTitle ?? product.name} | ورنا`,
-    description: product.seoDescription ?? product.shortDescription,
+    title: `${title} | ورنا`,
+    description,
+    alternates: { canonical },
     openGraph: {
-      title: product.seoTitle ?? product.name,
-      description: product.seoDescription ?? product.shortDescription,
+      title,
+      description,
       type: "website",
       locale: "fa_IR",
+      url: canonical,
     },
     other: { product_sku: product.sku },
   };
@@ -65,14 +76,14 @@ export default async function ProductPage({ params }: Props) {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "خانه", item: "https://verna.example/" },
+      { "@type": "ListItem", position: 1, name: "خانه", item: SITE_URL },
       ...(parent
         ? [
             {
               "@type": "ListItem",
               position: 2,
               name: parent.name,
-              item: `https://verna.example/${parent.slug}`,
+              item: `${SITE_URL}/${parent.slug}`,
             },
           ]
         : []),
@@ -80,13 +91,13 @@ export default async function ProductPage({ params }: Props) {
         "@type": "ListItem",
         position: parent ? 3 : 2,
         name: product.category.name,
-        item: `https://verna.example/category/${product.category.slug}`,
+        item: `${SITE_URL}/category/${product.category.slug}`,
       },
       {
         "@type": "ListItem",
         position: parent ? 4 : 3,
         name: product.name,
-        item: `https://verna.example/product/${product.slug}`,
+        item: `${SITE_URL}/product/${product.slug}`,
       },
     ],
   };

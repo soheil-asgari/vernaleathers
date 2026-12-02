@@ -15,9 +15,16 @@ interface Props {
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const category = await prisma.category.findUnique({ where: { slug: params.slug } });
   if (!category) return { title: "دسته‌بندی یافت نشد | ورنا" };
+  const canonical = `/category/${category.slug}`;
+  const title = category.name;
+  // No per-category SEO fields in the schema; unique generated Persian copy per slug.
+  const description =
+    `خرید ${category.name} چرم طبیعی از فروشگاه ورنا با ارسال سریع به سراسر ایران و ضمانت اصالت چرم.`;
   return {
-    title: `${category.name} | ورنا`,
-    description: `خرید ${category.name} چرم طبیعی از فروشگاه ورنا با ارسال سریع و ضمانت اصالت.`,
+    title: `${title} | ورنا`,
+    description,
+    alternates: { canonical },
+    openGraph: { title, description, url: canonical, locale: "fa_IR" },
   };
 }
 
