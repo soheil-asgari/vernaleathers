@@ -1,21 +1,31 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
+import { prisma } from "@/lib/prisma";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { Reveal } from "./Reveal";
 
-export function CategoryTiles() {
-  const tiles = [
-    {
-      href: "/men",
-      title: "کیف مردانه",
-      subtitle: "کوله، دوشی، اداری و لپ‌تاپ",
-    },
-    {
-      href: "/women",
-      title: "کیف زنانه",
-      subtitle: "دستی، دوشی، کوله و کیف پول",
-    },
-  ];
+/**
+ * Homepage collection tiles. Images come from the Category records
+ * (editable in admin → دسته‌بندی‌ها); missing images get the placeholder.
+ */
+export async function CategoryTiles() {
+  const roots = await prisma.category.findMany({
+    where: { parentId: null },
+    orderBy: { sortOrder: "asc" },
+    select: { slug: true, name: true, image: true },
+  });
+
+  const subtitles: Record<string, string> = {
+    "mens-bags": "کوله، دوشی، اداری و لپ‌تاپ",
+    "womens-bags": "دستی، دوشی، کوله و کیف پول",
+  };
+
+  const tiles = roots.slice(0, 2).map((c) => ({
+    href: `/${c.slug === "mens-bags" ? "men" : c.slug === "womens-bags" ? "women" : `category/${c.slug}`}`,
+    title: c.name,
+    subtitle: subtitles[c.slug] ?? "",
+    image: c.image,
+  }));
 
   return (
     <section className="container-site grid gap-6 py-20 md:grid-cols-2 md:py-28">
@@ -26,7 +36,7 @@ export function CategoryTiles() {
             className="group relative block overflow-hidden rounded-2xl border border-elevated bg-surface"
           >
             <ProductImage
-              src={null}
+              src={tile.image}
               alt={tile.title}
               width={800}
               height={520}
@@ -37,7 +47,7 @@ export function CategoryTiles() {
               <h2 className="font-display text-2xl font-bold text-gold-light md:text-3xl">
                 {tile.title}
               </h2>
-              <p className="mt-1 text-sm text-muted">{tile.subtitle}</p>
+              {tile.subtitle && <p className="mt-1 text-sm text-muted">{tile.subtitle}</p>}
               <span className="mt-4 inline-flex items-center gap-1 text-sm text-gold transition-colors group-hover:text-gold-light">
                 مشاهده کلکسیون
                 <ChevronLeft size={16} aria-hidden />

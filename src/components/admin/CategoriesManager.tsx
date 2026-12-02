@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRef } from "react";
 import { GripVertical, Pencil, Trash2, FolderTree } from "lucide-react";
 import {
   createCategoryAction,
@@ -9,6 +10,10 @@ import {
   deleteCategoryAction,
   reorderCategoriesAction,
 } from "@/app/(admin)/admin/categories/actions";
+import {
+  uploadCategoryImageAction,
+  removeCategoryImageAction,
+} from "@/app/(admin)/admin/categories/upload-actions";
 import { toast } from "@/components/ui/Toast";
 import { toFa } from "@/lib/toFa";
 
@@ -253,10 +258,10 @@ function CategoryForm({
           ))}
         </select>
       </div>
-      <div>
-        <label htmlFor="c-image" className={label}>آدرس تصویر (اختیاری)</label>
-        <input id="c-image" name="image" dir="ltr" defaultValue={initial?.image ?? ""} className={field} placeholder="/uploads/..." />
-      </div>
+      {initial && <CategoryImageUploader node={initial} />}
+      {!initial && (
+        <p className="text-xs text-muted">پس از ذخیره دسته‌بندی، می‌توانید تصویر آن را آپلود کنید.</p>
+      )}
 
       {error && <p className="text-sm text-red-500" role="alert">{error}</p>}
 
@@ -273,5 +278,78 @@ function CategoryForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Per-category image uploader: pick a file, it is cropped to a square webp
+ * and saved as the category tile image immediately (no form submit needed).
+ */
+function CategoryImageUploader({ node }: { node: CategoryNode }) {
+  const [imageUrl, setImageUrl] = useState<string | null>(node.image);
+  const [uploading, setUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await uploadCategoryImageAction(node.id, fd);
+    setUploading(false);
+    if (res.ok && res.url) {
+      setImageUrl(res.url);
+      toast.success("تصویر دسته‌بندی ذخیره شد");
+    } else {
+      toast.error(res.error ?? "آپلود ناموفق بود");
+    }
+    if (inputRef.current) inputRef.current.value = "";
+  };
+
+  const removeImage = async () => {
+    setUploading(true);
+    const res = await removeCategoryImageAction(node.id);
+    setUploading(false);
+    if (res.ok) {
+      setImageUrl(null);
+      toast.success("تصویر حذف شد");
+    } else {
+      toast.error(res.error ?? "حذف ناموفق بود");
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <span className={label}>تصویر کادر صفحه اصلی (۸۰۰×۸۰۰ برش مربع)</span>
+      <div className="flex items-center gap-3">
+        {imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={imageUrl} alt={`تصویر ${node.name}`} className="h-16 w-16 rounded-lg border border-gold/30 object-cover" />
+        ) : (
+          <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed border-elevated text-muted" aria-hidden>
+            <FolderTree size={20} />
+          </div>
+        )}
+        <div className="flex flex-col gap-1">
+          <label className="cursor-pointer text-sm text-gold underline">
+            {uploading ? "در حال آپلود…" : imageUrl ? "تغییر تصویر" : "انتخاب تصویر"}
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => upload(e.target.files?.[0])}
+              aria-label={`آپلود تصویر دسته ${node.name}`}
+            />
+          </label>
+          {imageUrl && (
+            <button type="button" onClick={removeImage} disabled={uploading} className="text-right text-xs text-red-400 hover:underline">
+              حذف تصویر
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="text-[11px] text-muted">این تصویر در کادرهای «کیف مردانه / کیف زنانه» صفحه اصلی نمایش داده می‌شود.</p>
+    </div>
   );
 }
