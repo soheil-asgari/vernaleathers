@@ -62,6 +62,8 @@ export function MiniCart({
         setLines((ls) =>
           ls.map((l) => (l.productId === line.productId && l.variantId === line.variantId ? { ...l, quantity: next } : l))
         );
+        // Header badge listens for this; fires even when quantity reaches 0.
+        window.dispatchEvent(new Event("cart:server-changed"));
       });
     } else {
       localSetQuantity(line.productId, line.variantId, next);
@@ -75,7 +77,10 @@ export function MiniCart({
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId: line.productId, variantId: line.variantId ?? null }),
-      }).then(() => setLines((ls) => ls.filter((l) => !(l.productId === line.productId && l.variantId === line.variantId))));
+      }).then(() => {
+        setLines((ls) => ls.filter((l) => !(l.productId === line.productId && l.variantId === line.variantId)));
+        window.dispatchEvent(new Event("cart:server-changed"));
+      });
     } else {
       localRemove(line.productId, line.variantId);
       setLines(readLocalCart());
