@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getStaticPage } from "@/lib/staticPages";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/returns" },
   title: "بازگشت کالا | ورنا",
   description: "شرایط بازگشت کالا و ضمانت محصولات ورنا.",
 };

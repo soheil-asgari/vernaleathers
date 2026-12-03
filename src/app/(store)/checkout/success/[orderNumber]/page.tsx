@@ -12,6 +12,7 @@ import { OrderStatus } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "سفارش ثبت شد | ورنا",
+  robots: { index: false, follow: true },
 };
 
 export default async function OrderSuccessPage({

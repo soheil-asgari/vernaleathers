@@ -4,6 +4,7 @@ import { WishlistGrid } from "@/components/product/WishlistGrid";
 export const metadata: Metadata = {
   title: "علاقه‌مندی‌ها | ورنا",
   description: "محصولات مورد علاقه شما در فروشگاه ورنا.",
+  robots: { index: false, follow: true },
 };
 
 export default function WishlistPage() {

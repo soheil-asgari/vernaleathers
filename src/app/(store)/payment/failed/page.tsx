@@ -5,7 +5,7 @@ interface Props {
   searchParams: { order?: string; reason?: string };
 }
 
-export const metadata = { title: "پرداخت ناموفق | ورنا" };
+export const metadata = { title: "پرداخت ناموفق | ورنا", robots: { index: false, follow: true } };
 
 export default function PaymentFailedPage({ searchParams }: Props) {
   return (

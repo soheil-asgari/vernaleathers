@@ -3,6 +3,7 @@ import { getStaticPage } from "@/lib/staticPages";
 
 export const metadata: Metadata = {
   title: "راهنمای خرید | ورنا",
+  alternates: { canonical: "/guide" },
   description: "راهنمای گام‌به‌گام خرید از فروشگاه ورنا و نگهداری از کیف چرم.",
 };
 

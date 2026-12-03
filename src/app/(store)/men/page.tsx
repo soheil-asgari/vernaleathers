@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "کیف‌های مردانه | ورنا",
   description: "کیف‌های چرم طبیعی مردانه ورنا — اداری، دوشی، کوله پشتی و کیف پول.",
+  alternates: { canonical: "/men" },
 };
 
 export default async function MenPage({

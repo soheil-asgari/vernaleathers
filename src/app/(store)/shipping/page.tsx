@@ -3,6 +3,7 @@ import { getStaticPage } from "@/lib/staticPages";
 
 export const metadata: Metadata = {
   title: "شیوه ارسال | ورنا",
+  alternates: { canonical: "/shipping" },
   description: "اطلاعات ارسال سفارش‌های ورنا به سراسر ایران.",
 };
 

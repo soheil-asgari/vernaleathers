@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
+import { SITE_URL } from "@/lib/siteUrl";
 
 /**
  * Dynamic sitemap for Google Search Console.
@@ -7,7 +8,7 @@ import { prisma } from "@/lib/prisma";
  * but robots.ts blocks crawling until go-live.
  */
 
-const BASE_URL = "https://vernaleathers.ir";
+const BASE_URL = SITE_URL;
 
 export const revalidate = 3600; // refresh hourly
 

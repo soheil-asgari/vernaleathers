@@ -4,6 +4,7 @@ import { getStaticPage } from "@/lib/staticPages";
 export const metadata: Metadata = {
   title: "درباره ما | ورنا",
   description: "داستان ورنا؛ خانه کیف‌های چرم طبیعی با دوخت دست و ضمانت اصالت.",
+  alternates: { canonical: "/about" },
 };
 
 // Fallback hardcoded content, used when the page has no DB record yet.

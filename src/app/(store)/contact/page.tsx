@@ -3,6 +3,7 @@ import { getStaticPage } from "@/lib/staticPages";
 import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/contact" },
   title: "تماس با ما | ورنا",
   description: "راه‌های ارتباط با پشتیبانی ورنا؛ تلفن، ایمیل و آدرس.",
 };

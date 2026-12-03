@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "همه محصولات | ورنا",
   description: "مجموعه کامل کیف‌های چرم طبیعی ورنا — مردانه، زنانه و یونیسکس.",
+  alternates: { canonical: "/products" },
 };
 
 export default async function ProductsPage({

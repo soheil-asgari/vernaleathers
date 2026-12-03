@@ -21,12 +21,18 @@ const vazirmatn = localFont({
   preload: true,
 });
 
+import { SITE_URL } from "@/lib/siteUrl";
+
 // Staging (NEXT_PUBLIC_ENV !== "production"): keep the site out of search
-// indexes until go-live. Inlined at build time.
+// indexes until go-live. Inlined at build time. Production pages are fully
+// indexable.
 const isProduction = process.env.NEXT_PUBLIC_ENV === "production";
 
 export const metadata: Metadata = {
-  ...(isProduction ? {} : { robots: { index: false, follow: false } }),
+  metadataBase: new URL(SITE_URL),
+  ...(isProduction
+    ? { robots: { index: true, follow: true } }
+    : { robots: { index: false, follow: false } }),
   title: {
     default: "ورنا | فروشگاه کیف چرم اصل",
     template: "%s | ورنا",
@@ -35,10 +41,18 @@ export const metadata: Metadata = {
     "ورنا، فروشگاه آنلاین کیف‌های چرم طبیعی زنانه و مردانه. کیف دوشی، کوله‌پشتی، کیف دستی و کیف اداری با ضمانت اصالت چرم.",
   keywords: ["کیف چرم", "کیف چرم طبیعی", "کیف دستی زنانه", "کوله پشتی مردانه", "ورنا"],
   icons: { icon: "/logo.jpeg" },
+  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     locale: "fa_IR",
     siteName: "ورنا",
+    url: SITE_URL,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ورنا | فروشگاه کیف چرم اصل",
+    description:
+      "کیف‌های چرم طبیعی زنانه و مردانه با ضمانت اصالت و ارسال سریع.",
   },
 };
 

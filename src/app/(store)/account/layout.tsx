@@ -6,6 +6,7 @@ import { signOutAction } from "@/app/(store)/auth/actions";
 
 export const metadata: Metadata = {
   title: "حساب کاربری | ورنا",
+  robots: { index: false, follow: true },
 };
 
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
