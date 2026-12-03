@@ -114,17 +114,31 @@ export default async function ProductPage({ params }: Props) {
     brand: { "@type": "Brand", name: "ورنا" },
     material: product.material,
     color: product.color,
-    offers: {
-      "@type": "AggregateOffer",
-      priceCurrency: "IRR",
-      lowPrice: product.price * 10,
-      highPrice: product.price * 10,
-      offerCount: toFa(product.variants.length),
-      availability:
-        product.variants.some((v) => v.stock > 0)
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
-    },
+    offers: (() => {
+      // Prices are stored in Toman; emit IRR (1 Toman = 10 Rial).
+      const variantPrices = product.variants.map((v) => v.priceOverride ?? product.price);
+      const availability = product.variants.some((v) => v.stock > 0)
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock";
+      // Single effective price -> plain Offer (no offerCount); multiple prices
+      // -> AggregateOffer with integer offerCount (number of variants).
+      if (product.variants.length === 0 || new Set(variantPrices).size === 1) {
+        return {
+          "@type": "Offer",
+          priceCurrency: "IRR",
+          price: variantPrices[0] !== undefined ? variantPrices[0] * 10 : product.price * 10,
+          availability,
+        };
+      }
+      return {
+        "@type": "AggregateOffer",
+        priceCurrency: "IRR",
+        lowPrice: Math.min(...variantPrices) * 10,
+        highPrice: Math.max(...variantPrices) * 10,
+        offerCount: product.variants.length,
+        availability,
+      };
+    })(),
   };
 
   return (
