@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
+import { openGraphFor } from "@/lib/seo";
 import { getStaticPage } from "@/lib/staticPages";
 import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
-  title: "تماس با ما | ورنا",
+  title: "تماس با ما",
   description: "راه‌های ارتباط با پشتیبانی ورنا؛ تلفن، ایمیل و آدرس.",
+  openGraph: openGraphFor({
+    path: "/contact",
+    title: "تماس با ما",
+    description: "راه‌های ارتباط با پشتیبانی ورنا؛ تلفن، ایمیل و آدرس.",
+  }),
 };
 
 export default async function ContactPage() {

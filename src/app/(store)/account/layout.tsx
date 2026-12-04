@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/session";
 import { signOutAction } from "@/app/(store)/auth/actions";
 
 export const metadata: Metadata = {
-  title: "حساب کاربری | ورنا",
+  title: "حساب کاربری",
   robots: { index: false, follow: true },
 };
 

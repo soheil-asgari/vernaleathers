@@ -21,6 +21,8 @@ export PATH="$NODE:$PATH"
 export GIT_SSH_COMMAND="ssh -F $BASE/.ssh/config"
 export NODE_OPTIONS="--max-old-space-size=1536"
 
+fail() { echo "DEPLOY FAILED: $*" >&2; exit 1; }
+
 # NEXT_PUBLIC_* are inlined at build time from the shared .env
 set -a; source "$SHARED/.env"; set +a
 export NEXT_PUBLIC_ENV="${NEXT_PUBLIC_ENV:-staging}"
@@ -30,8 +32,6 @@ export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://vernaleathers.ir}"
 case "$APP_URL$NEXT_PUBLIC_SITE_URL" in
   *localhost*|*127.0.0.1*) fail "APP_URL / NEXT_PUBLIC_SITE_URL point at localhost — fix .env" ;;
 esac
-
-fail() { echo "DEPLOY FAILED: $*" >&2; exit 1; }
 
 echo "==> 1/7 git pull --ff-only"
 cd "$REPO"
@@ -46,7 +46,11 @@ NEW=$RELEASES/$STAMP-$COMMIT
 mkdir -p "$NEW"
 
 echo "==> 2/7 npm ci"
-npm ci --omit=dev=false
+# dev deps are required for the build (typescript, tailwind, prisma);
+# --include=dev is valid syntax and guards against NODE_ENV=production
+# leaking in from the sourced .env (the old --omit=dev=false was invalid
+# and only produced an npm warning).
+npm ci --include=dev
 
 echo "==> 3/7 prisma generate"
 npx prisma generate

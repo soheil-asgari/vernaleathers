@@ -4,7 +4,7 @@ import { AuthTabs } from "@/components/auth/AuthTabs";
 import { getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = {
-  title: "ورود و ثبت‌نام | ورنا",
+  title: "ورود و ثبت‌نام",
   description: "ورود به حساب کاربری فروشگاه ورنا با شماره موبایل و کد یکبار مصرف.",
   robots: { index: false, follow: true },
 };

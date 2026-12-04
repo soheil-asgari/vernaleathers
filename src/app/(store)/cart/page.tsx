@@ -5,7 +5,7 @@ import { getCartWithProducts } from "@/lib/cart";
 import { CartPageClient } from "@/components/cart/CartPageClient";
 
 export const metadata: Metadata = {
-  title: "سبد خرید | ورنا",
+  title: "سبد خرید",
   description: "سبد خرید شما در فروشگاه ورنا.",
   robots: { index: false, follow: true },
 };

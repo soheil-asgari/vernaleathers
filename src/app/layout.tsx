@@ -21,6 +21,7 @@ const vazirmatn = localFont({
   preload: true,
 });
 
+import { OG_IMAGE } from "@/lib/seo";
 import { SITE_URL } from "@/lib/siteUrl";
 
 // Staging (NEXT_PUBLIC_ENV !== "production"): keep the site out of search
@@ -41,18 +42,21 @@ export const metadata: Metadata = {
     "ورنا، فروشگاه آنلاین کیف‌های چرم طبیعی زنانه و مردانه. کیف دوشی، کوله‌پشتی، کیف دستی و کیف اداری با ضمانت اصالت چرم.",
   keywords: ["کیف چرم", "کیف چرم طبیعی", "کیف دستی زنانه", "کوله پشتی مردانه", "ورنا"],
   icons: { icon: "/logo.jpeg" },
-  alternates: { canonical: "/" },
+  // No root canonical / og:url: every indexable page declares its own.
+  // A root-level canonical: "/" was inherited by non-home pages and pointed
+  // their canonical at the homepage.
   openGraph: {
     type: "website",
     locale: "fa_IR",
     siteName: "ورنا",
-    url: SITE_URL,
+    images: [OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: "ورنا | فروشگاه کیف چرم اصل",
     description:
       "کیف‌های چرم طبیعی زنانه و مردانه با ضمانت اصالت و ارسال سریع.",
+    images: [OG_IMAGE],
   },
 };
 

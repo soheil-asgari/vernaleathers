@@ -10,7 +10,7 @@ interface Props {
   searchParams: { order?: string; ref?: string };
 }
 
-export const metadata = { title: "پرداخت موفق | ورنا", robots: { index: false, follow: true } };
+export const metadata = { title: "پرداخت موفق", robots: { index: false, follow: true } };
 
 export default async function PaymentSuccessPage({ searchParams }: Props) {
   const user = await getCurrentUser();

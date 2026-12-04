@@ -10,6 +10,7 @@ import { RecentlyViewed } from "@/components/product/RecentlyViewed";
 import { TrackProductView } from "@/components/product/TrackProductView";
 import { getProductBySlug, getRelatedProducts } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
+import { OG_IMAGE, openGraphFor, stripBrandSuffix } from "@/lib/seo";
 import { toFa } from "@/lib/toFa";
 import { SITE_URL } from "@/lib/siteUrl";
 
@@ -33,27 +34,33 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = safeDecode(params.slug);
   const product = await prisma.product.findUnique({
     where: { slug },
-    select: { slug: true, name: true, seoTitle: true, seoDescription: true, shortDescription: true, sku: true },
+    select: {
+      slug: true,
+      name: true,
+      seoTitle: true,
+      seoDescription: true,
+      shortDescription: true,
+      sku: true,
+      images: { select: { url: true }, orderBy: { sortOrder: "asc" } },
+    },
   });
-  if (!product) return { title: "محصول یافت نشد | ورنا" };
+  if (!product) return { title: "محصول یافت نشد", robots: { index: false, follow: true } };
   const canonical = `/product/${product.slug}`;
-  const title = product.seoTitle ?? product.name;
+  // seoTitle often already ends with "| ورنا" — strip it so the root title
+  // template appends the brand exactly once.
+  const title = stripBrandSuffix(product.seoTitle ?? product.name);
   // Fallback chain: explicit SEO description → short description → generic copy.
   const description =
     product.seoDescription ??
     product.shortDescription ??
     `${product.name} — کیف چرم طبیعی از فروشگاه ورنا با ضمانت اصالت چرم و ارسال سریع به سراسر ایران.`;
+  // Product photos when available, otherwise the default OG image.
+  const images = product.images.length > 0 ? product.images.map((img) => img.url) : [OG_IMAGE];
   return {
-    title: `${title} | ورنا`,
+    title,
     description,
     alternates: { canonical },
-    openGraph: {
-      title,
-      description,
-      type: "website",
-      locale: "fa_IR",
-      url: canonical,
-    },
+    openGraph: openGraphFor({ path: canonical, title, description, images }),
     other: { product_sku: product.sku },
   };
 }
@@ -77,13 +84,15 @@ export default async function ProductPage({ params }: Props) {
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "خانه", item: SITE_URL },
+      // Parent category links to its real /category/<slug> page, not the
+      // legacy top-level path that 301-redirects (next.config redirects).
       ...(parent
         ? [
             {
               "@type": "ListItem",
               position: 2,
               name: parent.name,
-              item: `${SITE_URL}/${parent.slug}`,
+              item: `${SITE_URL}/category/${parent.slug}`,
             },
           ]
         : []),
@@ -110,7 +119,12 @@ export default async function ProductPage({ params }: Props) {
     name: product.name,
     sku: product.sku,
     description: product.shortDescription,
-    image: product.images.map((img) => (img.url.startsWith("http") ? img.url : `${SITE_URL}${img.url}`)),
+    // Google requires ≥1 image for Product rich results; fall back to the
+    // default OG image when a product has no photos yet.
+    image:
+      product.images.length > 0
+        ? product.images.map((img) => (img.url.startsWith("http") ? img.url : `${SITE_URL}${img.url}`))
+        : [`${SITE_URL}${OG_IMAGE}`],
     brand: { "@type": "Brand", name: "ورنا" },
     material: product.material,
     color: product.color,

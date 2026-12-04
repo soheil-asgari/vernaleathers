@@ -7,7 +7,7 @@ import { getSettings } from "@/lib/settings";
 import { CheckoutClient } from "@/components/checkout/CheckoutClient";
 
 export const metadata: Metadata = {
-  title: "تسویه حساب | ورنا",
+  title: "تسویه حساب",
   robots: { index: false, follow: true },
   description: "تکمیل سفارش و پرداخت در فروشگاه ورنا.",
 };

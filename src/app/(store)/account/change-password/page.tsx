@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 
-export const metadata: Metadata = { title: "تغییر رمز عبور | ورنا" };
+export const metadata: Metadata = { title: "تغییر رمز عبور" };
 
 interface Props {
   searchParams?: { forced?: string };

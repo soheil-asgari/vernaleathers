@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import { Hero } from "@/components/home/Hero";
 import { SITE_URL } from "@/lib/siteUrl";
+import { openGraphFor } from "@/lib/seo";
 import { getSettings } from "@/lib/settings";
 import { CategoryTiles } from "@/components/home/CategoryTiles";
 import { FeaturedCarousel } from "@/components/home/FeaturedCarousel";
@@ -14,6 +16,16 @@ import { getFeaturedProducts, getNewArrivals } from "@/lib/queries";
 
 // Homepage reads featured/new products; ISR keeps it fast without build-time DB access.
 export const revalidate = 300;
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: openGraphFor({
+    path: "/",
+    title: "ورنا | فروشگاه کیف چرم اصل",
+    description:
+      "ورنا، فروشگاه آنلاین کیف‌های چرم طبیعی زنانه و مردانه با ضمانت اصالت چرم و ارسال سریع.",
+  }),
+};
 
 // Organization structured data for the homepage (Google knowledge panel).
 const organizationJsonLd = {

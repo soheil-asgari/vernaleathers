@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import { openGraphFor } from "@/lib/seo";
 import { getStaticPage } from "@/lib/staticPages";
 
 export const metadata: Metadata = {
-  title: "شیوه ارسال | ورنا",
+  title: "شیوه ارسال",
   alternates: { canonical: "/shipping" },
   description: "اطلاعات ارسال سفارش‌های ورنا به سراسر ایران.",
+  openGraph: openGraphFor({
+    path: "/shipping",
+    title: "شیوه ارسال",
+    description: "اطلاعات ارسال سفارش‌های ورنا به سراسر ایران.",
+  }),
 };
 
 // Fallback hardcoded content, used when the page has no DB record yet.

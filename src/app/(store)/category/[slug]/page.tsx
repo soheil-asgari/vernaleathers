@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CatalogView } from "@/components/catalog/CatalogView";
 import { parseCatalogParams } from "@/lib/catalogParams";
+import { OG_IMAGE, canonicalWithPage, openGraphFor, pageFromSearchParams } from "@/lib/seo";
 import { prisma } from "@/lib/prisma";
 import { SITE_URL } from "@/lib/siteUrl";
 
@@ -13,19 +14,29 @@ interface Props {
   searchParams: Record<string, string | string[] | undefined>;
 }
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: { slug: string };
+  searchParams: Record<string, string | string[] | undefined>;
+}): Promise<Metadata> {
   const category = await prisma.category.findUnique({ where: { slug: params.slug } });
-  if (!category) return { title: "دسته‌بندی یافت نشد | ورنا" };
-  const canonical = `/category/${category.slug}`;
+  if (!category) return { title: "دسته‌بندی یافت نشد", robots: { index: false, follow: true } };
+  // Paginated pages self-canonicalize with ?page=N (not to page 1).
+  const canonical = canonicalWithPage(
+    `/category/${category.slug}`,
+    pageFromSearchParams(searchParams)
+  );
   const title = category.name;
   // No per-category SEO fields in the schema; unique generated Persian copy per slug.
   const description =
     `خرید ${category.name} چرم طبیعی از فروشگاه ورنا با ارسال سریع به سراسر ایران و ضمانت اصالت چرم.`;
   return {
-    title: `${title} | ورنا`,
+    title,
     description,
     alternates: { canonical },
-    openGraph: { title, description, url: canonical, locale: "fa_IR" },
+    openGraph: openGraphFor({ path: canonical, title, description, images: [OG_IMAGE] }),
   };
 }
 

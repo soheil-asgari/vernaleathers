@@ -1,15 +1,28 @@
 import type { Metadata } from "next";
 import { CatalogView } from "@/components/catalog/CatalogView";
 import { parseCatalogParams } from "@/lib/catalogParams";
+import { canonicalWithPage, openGraphFor, pageFromSearchParams } from "@/lib/seo";
 
 // Catalog reads the DB at request time; never prerendered at build time.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "همه محصولات | ورنا",
-  description: "مجموعه کامل کیف‌های چرم طبیعی ورنا — مردانه، زنانه و یونیسکس.",
-  alternates: { canonical: "/products" },
-};
+const TITLE = "همه محصولات";
+const DESCRIPTION = "مجموعه کامل کیف‌های چرم طبیعی ورنا — مردانه، زنانه و یونیسکس.";
+
+// Paginated pages self-canonicalize with ?page=N (not to page 1).
+export function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Record<string, string | string[] | undefined>;
+}): Metadata {
+  const canonical = canonicalWithPage("/products", pageFromSearchParams(searchParams));
+  return {
+    title: TITLE,
+    description: DESCRIPTION,
+    alternates: { canonical },
+    openGraph: openGraphFor({ path: canonical, title: TITLE, description: DESCRIPTION }),
+  };
+}
 
 export default async function ProductsPage({
   searchParams,

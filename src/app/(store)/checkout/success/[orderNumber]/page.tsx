@@ -11,7 +11,7 @@ import { getCurrentUser } from "@/lib/session";
 import { OrderStatus } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: "سفارش ثبت شد | ورنا",
+  title: "سفارش ثبت شد",
   robots: { index: false, follow: true },
 };
 
