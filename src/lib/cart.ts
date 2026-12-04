@@ -102,7 +102,7 @@ interface GuestCartItem {
 }
 
 export async function readGuestCart(): Promise<GuestCartItem[]> {
-  const store = cookies();
+  const store = await cookies();
   try {
     return JSON.parse(store.get(GUEST_COOKIE)?.value ?? "[]") as GuestCartItem[];
   } catch {
@@ -111,7 +111,7 @@ export async function readGuestCart(): Promise<GuestCartItem[]> {
 }
 
 export async function writeGuestCart(items: GuestCartItem[]) {
-  const store = cookies();
+  const store = await cookies();
   store.set(GUEST_COOKIE, JSON.stringify(items), {
     httpOnly: true,
     sameSite: "lax",

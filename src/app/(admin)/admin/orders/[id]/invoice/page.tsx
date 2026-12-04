@@ -7,7 +7,7 @@ import { toFa } from "@/lib/toFa";
 import { getSettings } from "@/lib/settings";
 
 interface Props {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export const metadata = { title: "فاکتور سفارش" };
@@ -15,9 +15,10 @@ export const metadata = { title: "فاکتور سفارش" };
 /** Print-friendly invoice: opens in a new tab, auto-triggers the print dialog. */
 export default async function InvoicePage({ params }: Props) {
   await requireAdmin();
+  const { id } = await params;
   const [order, settings] = await Promise.all([
     prisma.order.findUnique({
-      where: { id: params.id },
+      where: { id },
       include: {
         user: { select: { name: true, phone: true } },
         items: { select: { id: true, nameSnapshot: true, priceSnapshot: true, quantity: true } },

@@ -18,13 +18,13 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ReportExportButton } from "./ReportExportButton";
 
 interface Props {
-  searchParams: {
+  searchParams: Promise<{
     tab?: string;
     from?: string;
     to?: string;
     grain?: string;
     slowDays?: string;
-  };
+  }>;
 }
 
 export const metadata = { title: "گزارش‌ها" };
@@ -42,18 +42,17 @@ type TabKey = (typeof TABS)[number]["key"];
 
 export default async function AdminReportsPage({ searchParams }: Props) {
   await requireAdmin();
-  const tab: TabKey = TABS.some((t) => t.key === searchParams.tab)
-    ? (searchParams.tab as TabKey)
-    : "sales";
-  const grain = searchParams.grain === "week" || searchParams.grain === "month" ? searchParams.grain : "day";
-  const slowDays = Math.max(1, Number(searchParams.slowDays ?? 30));
+  const sp = await searchParams;
+  const tab: TabKey = TABS.some((t) => t.key === sp.tab) ? (sp.tab as TabKey) : "sales";
+  const grain = sp.grain === "week" || sp.grain === "month" ? sp.grain : "day";
+  const slowDays = Math.max(1, Number(sp.slowDays ?? 30));
 
-  const { range, error } = parseDateRange(searchParams.from, searchParams.to);
+  const { range, error } = parseDateRange(sp.from, sp.to);
   const qs = (over: Record<string, string | undefined>) => {
-    const sp = new URLSearchParams();
-    const merged = { tab, from: searchParams.from, to: searchParams.to, grain, slowDays: String(slowDays), ...over };
-    for (const [k, v] of Object.entries(merged)) if (v) sp.set(k, v);
-    return `/admin/reports?${sp.toString()}`;
+    const params = new URLSearchParams();
+    const merged = { tab, from: sp.from, to: sp.to, grain, slowDays: String(slowDays), ...over };
+    for (const [k, v] of Object.entries(merged)) if (v) params.set(k, v);
+    return `/admin/reports?${params.toString()}`;
   };
 
   return (
@@ -84,7 +83,7 @@ export default async function AdminReportsPage({ searchParams }: Props) {
             id="r-from"
             type="date"
             name="from"
-            defaultValue={searchParams.from}
+            defaultValue={sp.from}
             className="h-10 rounded-lg border border-elevated bg-surface px-3 text-sm text-foreground focus:border-gold focus:outline-none"
           />
         </div>
@@ -94,7 +93,7 @@ export default async function AdminReportsPage({ searchParams }: Props) {
             id="r-to"
             type="date"
             name="to"
-            defaultValue={searchParams.to}
+            defaultValue={sp.to}
             className="h-10 rounded-lg border border-elevated bg-surface px-3 text-sm text-foreground focus:border-gold focus:outline-none"
           />
         </div>

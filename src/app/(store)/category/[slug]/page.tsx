@@ -10,23 +10,25 @@ import { SITE_URL } from "@/lib/siteUrl";
 export const revalidate = 300;
 
 interface Props {
-  params: { slug: string };
-  searchParams: Record<string, string | string[] | undefined>;
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({
   params,
   searchParams,
 }: {
-  params: { slug: string };
-  searchParams: Record<string, string | string[] | undefined>;
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
-  const category = await prisma.category.findUnique({ where: { slug: params.slug } });
+  const { slug } = await params;
+  const sp0 = await searchParams;
+  const category = await prisma.category.findUnique({ where: { slug } });
   if (!category) return { title: "دسته‌بندی یافت نشد", robots: { index: false, follow: true } };
   // Paginated pages self-canonicalize with ?page=N (not to page 1).
   const canonical = canonicalWithPage(
     `/category/${category.slug}`,
-    pageFromSearchParams(searchParams)
+    pageFromSearchParams(sp0)
   );
   const title = category.name;
   // No per-category SEO fields in the schema; unique generated Persian copy per slug.
@@ -41,14 +43,16 @@ export async function generateMetadata({
 }
 
 export default async function CategoryPage({ params, searchParams }: Props) {
+  const { slug } = await params;
+  const raw = await searchParams;
   const category = await prisma.category.findUnique({
-    where: { slug: params.slug },
+    where: { slug },
     include: { parent: true },
   });
   if (!category) notFound();
 
   const sp = new URLSearchParams();
-  for (const [k, v] of Object.entries(searchParams)) {
+  for (const [k, v] of Object.entries(raw)) {
     if (typeof v === "string") sp.set(k, v);
     else if (Array.isArray(v) && v[0] !== undefined) sp.set(k, v[0]);
   }

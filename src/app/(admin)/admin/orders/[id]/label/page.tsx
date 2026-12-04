@@ -6,7 +6,7 @@ import { toFa } from "@/lib/toFa";
 import { getSettings } from "@/lib/settings";
 
 interface Props {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export const metadata = { title: "برچسب ارسال" };
@@ -14,9 +14,10 @@ export const metadata = { title: "برچسب ارسال" };
 /** Print-friendly shipping label (10×15 cm). */
 export default async function LabelPage({ params }: Props) {
   await requireAdmin();
+  const { id } = await params;
   const [order, settings] = await Promise.all([
     prisma.order.findUnique({
-      where: { id: params.id },
+      where: { id },
       include: { user: { select: { name: true, phone: true } }, items: { select: { quantity: true } } },
     }),
     getSettings(),

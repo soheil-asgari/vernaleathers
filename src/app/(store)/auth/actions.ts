@@ -83,13 +83,13 @@ export async function passwordRegisterAction(formData: FormData): Promise<{ ok: 
 }
 
 export async function signOutAction() {
-  const store = cookies();
+  const store = await cookies();
   store.delete(SESSION_COOKIE);
   redirect("/");
 }
 
 async function signIn(userId: string, phone: string) {
-  const store = cookies();
+  const store = await cookies();
   store.set(SESSION_COOKIE, createSessionToken(userId), {
     httpOnly: true,
     sameSite: "lax",

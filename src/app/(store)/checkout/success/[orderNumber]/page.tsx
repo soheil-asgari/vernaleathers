@@ -18,11 +18,12 @@ export const metadata: Metadata = {
 export default async function OrderSuccessPage({
   params,
 }: {
-  params: { orderNumber: string };
+  params: Promise<{ orderNumber: string }>;
 }) {
   const user = await getCurrentUser();
+  const { orderNumber } = await params;
   const order = await prisma.order.findUnique({
-    where: { orderNumber: params.orderNumber },
+    where: { orderNumber },
     include: { items: true },
   });
   if (!order || (user && order.userId !== user.id)) notFound();

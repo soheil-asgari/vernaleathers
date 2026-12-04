@@ -7,7 +7,7 @@ import { ChangePasswordForm } from "./ChangePasswordForm";
 export const metadata: Metadata = { title: "تغییر رمز عبور" };
 
 interface Props {
-  searchParams?: { forced?: string };
+  searchParams?: Promise<{ forced?: string }>;
 }
 
 export default async function ChangePasswordPage({ searchParams }: Props) {
@@ -16,7 +16,8 @@ export default async function ChangePasswordPage({ searchParams }: Props) {
   const dbUser = await prisma.user.findUnique({ where: { id: user.id } });
   if (!dbUser) redirect("/auth/login");
 
-  const forced = dbUser.mustChangePassword === true || searchParams?.forced === "1";
+  const sp = (await searchParams) ?? {};
+  const forced = dbUser.mustChangePassword === true || sp.forced === "1";
 
   return (
     <div className="container-site flex justify-center py-16">

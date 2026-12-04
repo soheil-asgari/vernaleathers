@@ -18,7 +18,7 @@ import { SITE_URL } from "@/lib/siteUrl";
 export const revalidate = 300;
 
 interface Props {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 /** Decode percent-encoded dynamic params; fall back to the raw value. */
@@ -31,7 +31,8 @@ function safeDecode(value: string): string {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const slug = safeDecode(params.slug);
+  const { slug: rawSlug } = await params;
+  const slug = safeDecode(rawSlug);
   const product = await prisma.product.findUnique({
     where: { slug },
     select: {
@@ -68,7 +69,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   // Next.js App Router delivers dynamic params percent-encoded for non-ASCII
   // slugs (e.g. Persian) — decode before the DB lookup.
-  const slug = safeDecode(params.slug);
+  const { slug: rawSlug } = await params;
+  const slug = safeDecode(rawSlug);
   const [product, user] = await Promise.all([
     getProductBySlug(slug),
     getCurrentUser(),

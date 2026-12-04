@@ -10,12 +10,13 @@ const TITLE = "کیف‌های مردانه";
 const DESCRIPTION = "کیف‌های چرم طبیعی مردانه ورنا — اداری، دوشی، کوله پشتی و کیف پول.";
 
 // Paginated pages self-canonicalize with ?page=N (not to page 1).
-export function generateMetadata({
+export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Record<string, string | string[] | undefined>;
-}): Metadata {
-  const canonical = canonicalWithPage("/men", pageFromSearchParams(searchParams));
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const sp0 = await searchParams;
+  const canonical = canonicalWithPage("/men", pageFromSearchParams(sp0));
   return {
     title: TITLE,
     description: DESCRIPTION,
@@ -27,10 +28,11 @@ export function generateMetadata({
 export default async function MenPage({
   searchParams,
 }: {
-  searchParams: Record<string, string | string[] | undefined>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const raw = await searchParams;
   const sp = new URLSearchParams();
-  for (const [k, v] of Object.entries(searchParams)) {
+  for (const [k, v] of Object.entries(raw)) {
     if (typeof v === "string") sp.set(k, v);
     else if (Array.isArray(v) && v[0] !== undefined) sp.set(k, v[0]);
   }

@@ -6,7 +6,7 @@ import { StockEditor } from "@/components/admin/StockEditor";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 interface Props {
-  searchParams: { low?: string; page?: string };
+  searchParams: Promise<{ low?: string; page?: string }>;
 }
 
 export const metadata = { title: "موجودی" };
@@ -15,9 +15,10 @@ const PER_PAGE = 25;
 export default async function AdminInventoryPage({ searchParams }: Props) {
   await requireAdmin();
   const settings = await getAdminSettings();
-  const lowOnly = searchParams.low === "1";
+  const sp = await searchParams;
+  const lowOnly = sp.low === "1";
   const threshold = settings.lowStockThreshold;
-  const page = Math.max(1, Number(searchParams.page ?? 1));
+  const page = Math.max(1, Number(sp.page ?? 1));
 
   const where = lowOnly ? { stock: { lte: threshold } } : {};
   const [variants, total] = await Promise.all([

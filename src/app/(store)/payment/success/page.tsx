@@ -7,16 +7,17 @@ import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Button } from "@/components/ui/Button";
 
 interface Props {
-  searchParams: { order?: string; ref?: string };
+  searchParams: Promise<{ order?: string; ref?: string }>;
 }
 
 export const metadata = { title: "پرداخت موفق", robots: { index: false, follow: true } };
 
 export default async function PaymentSuccessPage({ searchParams }: Props) {
   const user = await getCurrentUser();
-  const order = searchParams.order
+  const sp = await searchParams;
+  const order = sp.order
     ? await prisma.order.findUnique({
-        where: { orderNumber: searchParams.order },
+        where: { orderNumber: sp.order },
         include: { items: { include: { product: true } } },
       })
     : null;
@@ -49,7 +50,7 @@ export default async function PaymentSuccessPage({ searchParams }: Props) {
               <div className="flex justify-between border-b border-elevated pb-2">
                 <dt className="text-muted">شماره پیگیری پرداخت</dt>
                 <dd dir="ltr" className="text-foreground">
-                  {(searchParams.ref || order.trackingCode) ?? "—"}
+                  {(sp.ref || order.trackingCode) ?? "—"}
                 </dd>
               </div>
               <div className="flex justify-between border-b border-elevated pb-2">

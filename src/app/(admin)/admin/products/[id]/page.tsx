@@ -8,12 +8,13 @@ import type { ProductEditorData } from "./actions";
 export const metadata = { title: "ویرایش محصول" };
 
 interface Props {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export default async function AdminProductEditPage({ params }: Props) {
   await requireAdmin();
-  const isNew = params.id === "new";
+  const { id } = await params;
+  const isNew = id === "new";
   const categories = await prisma.category.findMany({
     select: { id: true, name: true },
     orderBy: { name: "asc" },
@@ -44,7 +45,7 @@ export default async function AdminProductEditPage({ params }: Props) {
     };
   } else {
     const product = await prisma.product.findUnique({
-      where: { id: params.id },
+      where: { id },
       select: {
         id: true,
         sku: true,

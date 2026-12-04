@@ -13,11 +13,12 @@ const PER_PAGE = 25;
 export default async function AdminCustomersPage({
   searchParams,
 }: {
-  searchParams: { page?: string; q?: string };
+  searchParams: Promise<{ page?: string; q?: string }>;
 }) {
   await requireAdmin();
-  const page = Math.max(1, Number(searchParams.page ?? 1));
-  const q = searchParams.q?.trim() || undefined;
+  const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page ?? 1));
+  const q = sp.q?.trim() || undefined;
 
   const [users, total] = await Promise.all([
     fetchCustomers(q, PER_PAGE, (page - 1) * PER_PAGE),
@@ -42,7 +43,7 @@ export default async function AdminCustomersPage({
         <input
           type="search"
           name="q"
-          defaultValue={searchParams.q}
+          defaultValue={sp.q}
           placeholder="نام یا شماره موبایل…"
           aria-label="جستجوی مشتری"
           className="h-10 w-72 rounded-lg border border-elevated bg-surface px-3 text-sm text-foreground placeholder:text-muted focus:border-gold focus:outline-none"

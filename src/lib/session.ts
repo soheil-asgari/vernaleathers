@@ -6,7 +6,7 @@ import { getUserFromSession, SESSION_COOKIE } from "./auth";
 
 /** Current signed-in user for server components / actions (or null). */
 export async function getCurrentUser() {
-  const store = cookies();
+  const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
   if (!user) return null;

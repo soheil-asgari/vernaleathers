@@ -11,16 +11,17 @@ import { OrderStatus } from "@/lib/constants";
 import { OrderControls } from "./OrderControls";
 
 interface Props {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export const metadata = { title: "جزئیات سفارش" };
 
 export default async function AdminOrderDetailPage({ params }: Props) {
   await requireAdmin();
+  const { id } = await params;
   const [order, settings] = await Promise.all([
     prisma.order.findUnique({
-      where: { id: params.id },
+      where: { id },
       include: {
         user: { select: { id: true, name: true, phone: true, email: true } },
         items: {

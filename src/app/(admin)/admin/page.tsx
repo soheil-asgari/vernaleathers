@@ -32,17 +32,18 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PeriodTabs } from "@/components/admin/PeriodTabs";
 
 interface Props {
-  searchParams: { period?: string; from?: string; to?: string };
+  searchParams: Promise<{ period?: string; from?: string; to?: string }>;
 }
 
 export const metadata = { title: "داشبورد" };
 
 export default async function AdminDashboard({ searchParams }: Props) {
   await requireAdmin();
-  const period = (["today", "7d", "30d", "custom"] as const).includes(searchParams.period as PeriodKey)
-    ? (searchParams.period as PeriodKey)
+  const sp = await searchParams;
+  const period = (["today", "7d", "30d", "custom"] as const).includes(sp.period as PeriodKey)
+    ? (sp.period as PeriodKey)
     : "7d";
-  const range = resolvePeriod(period, searchParams.from, searchParams.to);
+  const range = resolvePeriod(period, sp.from, sp.to);
 
   return (
     <div className="space-y-6">

@@ -12,14 +12,14 @@ import { QuickStatusSelect } from "@/components/admin/QuickStatusSelect";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 interface Props {
-  searchParams: {
+  searchParams: Promise<{
     q?: string;
     status?: string;
     pay?: string;
     from?: string;
     to?: string;
     page?: string;
-  };
+  }>;
 }
 
 export const metadata = { title: "سفارش‌ها" };
@@ -27,11 +27,12 @@ const PER_PAGE = 20;
 
 export default async function AdminOrdersPage({ searchParams }: Props) {
   await requireAdmin();
-  const page = Math.max(1, Number(searchParams.page ?? 1));
-  const q = searchParams.q?.trim();
-  const status = searchParams.status ?? "";
-  const pay = searchParams.pay ?? "";
-  const { range, error } = parseDateRange(searchParams.from, searchParams.to);
+  const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page ?? 1));
+  const q = sp.q?.trim();
+  const status = sp.status ?? "";
+  const pay = sp.pay ?? "";
+  const { range, error } = parseDateRange(sp.from, sp.to);
 
   const where = {
     ...(status && status in ORDER_STATUS_LABELS ? { status } : {}),
@@ -74,7 +75,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
 
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const exportQs = new URLSearchParams(
-    Object.entries({ q, status, pay, from: searchParams.from, to: searchParams.to }).filter(
+    Object.entries({ q, status, pay, from: sp.from, to: sp.to }).filter(
       ([, v]) => v
     ) as [string, string][]
   ).toString();
@@ -124,14 +125,14 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
         <input
           type="date"
           name="from"
-          defaultValue={searchParams.from}
+          defaultValue={sp.from}
           aria-label="از تاریخ"
           className="h-10 rounded-lg border border-elevated bg-surface px-3 text-sm text-foreground focus:border-gold focus:outline-none"
         />
         <input
           type="date"
           name="to"
-          defaultValue={searchParams.to}
+          defaultValue={sp.to}
           aria-label="تا تاریخ"
           className="h-10 rounded-lg border border-elevated bg-surface px-3 text-sm text-foreground focus:border-gold focus:outline-none"
         />
@@ -199,16 +200,16 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
         <nav aria-label="صفحه‌بندی" className="flex justify-center gap-1">
           {Array.from({ length: pages }).map((_, i) => {
             const p = i + 1;
-            const sp = new URLSearchParams(
-              Object.entries({ q, status, pay, from: searchParams.from, to: searchParams.to }).filter(
+            const qs = new URLSearchParams(
+              Object.entries({ q, status, pay, from: sp.from, to: sp.to }).filter(
                 ([, v]) => v
               ) as [string, string][]
             );
-            sp.set("page", String(p));
+            qs.set("page", String(p));
             return (
               <Link
                 key={p}
-                href={`/admin/orders?${sp.toString()}`}
+                href={`/admin/orders?${qs.toString()}`}
                 aria-current={p === page ? "page" : undefined}
                 className={
                   p === page

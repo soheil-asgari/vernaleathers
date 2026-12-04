@@ -12,13 +12,14 @@ import { cn } from "@/lib/cn";
 export default async function OrderDetailPage({
   params,
 }: {
-  params: { orderNumber: string };
+  params: Promise<{ orderNumber: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) return null;
+  const { orderNumber } = await params;
 
   const order = await prisma.order.findUnique({
-    where: { orderNumber: params.orderNumber },
+    where: { orderNumber },
     include: {
       items: { include: { product: { select: { slug: true, images: { take: 1, orderBy: { sortOrder: "asc" } } } } } },
     },

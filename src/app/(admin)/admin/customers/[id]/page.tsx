@@ -10,7 +10,7 @@ import { OrderStatus } from "@/lib/constants";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 interface Props {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export const metadata = { title: "پرونده مشتری" };
@@ -19,8 +19,9 @@ const PAID_SET = [OrderStatus.PAID, OrderStatus.PROCESSING, OrderStatus.SHIPPED,
 
 export default async function AdminCustomerDetailPage({ params }: Props) {
   await requireAdmin();
+  const { id } = await params;
   const user = await prisma.user.findUnique({
-    where: { id: params.id },
+    where: { id },
     select: {
       id: true,
       name: true,
