@@ -38,6 +38,16 @@ export interface SaveResult {
   productId?: string;
 }
 
+/** Extract the duplicated unique field(s) from a Prisma P2002 error, if any. */
+function uniqueTargets(e: unknown): string[] {
+  if (typeof e === "object" && e !== null && "code" in e && (e as { code?: string }).code === "P2002") {
+    const meta = (e as { meta?: { target?: unknown } }).meta?.target;
+    if (Array.isArray(meta)) return meta.map(String);
+    if (typeof meta === "string") return [meta];
+  }
+  return [];
+}
+
 function validate(data: ProductEditorData): string | null {
   if (!data.name.trim()) return "نام محصول الزامی است.";
   if (!data.sku.trim()) return "کد محصول (SKU) الزامی است.";
@@ -50,9 +60,14 @@ function validate(data: ProductEditorData): string | null {
   if (!data.shortDescription.trim()) return "توضیح کوتاه الزامی است.";
   if (!data.descriptionHtml.trim()) return "توضیحات الزامی است.";
   if (data.variants.length === 0) return "حداقل یک متغیر (رنگ و موجودی) لازم است.";
+  const seenVariantSkus = new Set<string>();
   for (const v of data.variants) {
     if (!v.color.trim() || !v.sku.trim()) return "رنگ و کد همه متغیرها الزامی است.";
     if (!Number.isInteger(v.stock) || v.stock < 0) return "موجودی متغیر باید عددی نامنفی باشد.";
+    const sku = v.sku.trim().toUpperCase();
+    if (sku === data.sku.trim().toUpperCase()) return `کد متغیر «${sku}» با کد محصول یکی است؛ کد متغیر باید متفاوت باشد.`;
+    if (seenVariantSkus.has(sku)) return `کد متغیر «${sku}» در این محصول تکراری است.`;
+    seenVariantSkus.add(sku);
   }
   return null;
 }
@@ -107,9 +122,9 @@ export async function saveProductAction(data: ProductEditorData): Promise<SaveRe
         after: { name: data.name, price: data.price, isActive: data.isActive },
       });
     } else {
-      const dupSku = await prisma.product.findUnique({ where: { sku: data.sku.trim().toUpperCase() } });
+      const dupSku = await prisma.product.findFirst({ where: { sku: { equals: data.sku.trim().toUpperCase(), mode: "insensitive" } } });
       if (dupSku) return { ok: false, error: "کد محصول تکراری است." };
-      const dup = await prisma.product.findUnique({ where: { slug } });
+      const dup = await prisma.product.findFirst({ where: { slug: { equals: slug, mode: "insensitive" } } });
       if (dup) return { ok: false, error: "اسلاگ تکراری است." };
       const created = await prisma.product.create({
         data: {
@@ -143,10 +158,18 @@ export async function saveProductAction(data: ProductEditorData): Promise<SaveRe
       if (!keepIds.has(ev.id)) await prisma.productVariant.delete({ where: { id: ev.id } });
     }
     for (const v of data.variants) {
-      if (v.id) {
-        await prisma.productVariant.update({ where: { id: v.id }, data: { color: v.color, sku: v.sku.toUpperCase(), stock: v.stock } });
-      } else {
-        await prisma.productVariant.create({ data: { productId, color: v.color, sku: v.sku.toUpperCase(), stock: v.stock } });
+      try {
+        if (v.id) {
+          await prisma.productVariant.update({ where: { id: v.id }, data: { color: v.color, sku: v.sku.toUpperCase(), stock: v.stock } });
+        } else {
+          await prisma.productVariant.create({ data: { productId, color: v.color, sku: v.sku.toUpperCase(), stock: v.stock } });
+        }
+      } catch (ve) {
+        const t = uniqueTargets(ve);
+        if (t.some((x) => x.toLowerCase().includes("sku"))) {
+          return { ok: false, error: `کد متغیر «${v.sku.toUpperCase()}» قبلاً برای محصول دیگری ثبت شده است.` };
+        }
+        throw ve;
       }
     }
 
@@ -170,7 +193,10 @@ export async function saveProductAction(data: ProductEditorData): Promise<SaveRe
     revalidateStorefrontForProductChange(slug);
     return { ok: true, productId };
   } catch (e) {
-    return { ok: false, error: e instanceof Error && e.message.includes("Unique") ? "کد محصول یا اسلاگ تکراری است." : "ذخیره محصول ناموفق بود." };
+    const t = uniqueTargets(e);
+    if (t.some((x) => x.toLowerCase().includes("sku"))) return { ok: false, error: "کد محصول تکراری است." };
+    if (t.some((x) => x.toLowerCase().includes("slug"))) return { ok: false, error: "اسلاگ تکراری است." };
+    return { ok: false, error: "ذخیره محصول ناموفق بود." };
   }
 }
 
