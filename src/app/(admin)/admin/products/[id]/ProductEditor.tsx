@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { Spinner } from "@/components/ui/Spinner";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
+import { MoneyInput } from "@/components/ui/MoneyInput";
 import { slugifyFa } from "@/lib/textClient";
 import { toFa } from "@/lib/toFa";
 import { alert } from "@/components/ui/Alert";
@@ -114,12 +115,12 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
         <div className="space-y-6">
           <section className="space-y-4 rounded-xl border border-elevated bg-surface p-5" aria-label="اطلاعات اصلی">
             <h2 className="text-sm font-bold text-foreground">اطلاعات اصلی</h2>
-            <Input label="نام محصول" value={form.name} onChange={(e) => set("name", e.target.value)} required />
+            <Input label="نام محصول" dir="rtl" value={form.name} onChange={(e) => set("name", e.target.value)} required />
             <div className="grid gap-4 sm:grid-cols-2">
               <Input label="کد محصول (SKU)" value={form.sku} onChange={(e) => set("sku", e.target.value.toUpperCase())} dir="ltr" required />
               <Input label="اسلاگ (خودکار اگر خالی)" value={form.slug} onChange={(e) => set("slug", slugifyFa(e.target.value))} dir="ltr" />
             </div>
-            <Input label="توضیح کوتاه" value={form.shortDescription} onChange={(e) => set("shortDescription", e.target.value)} required />
+            <Input label="توضیح کوتاه" dir="rtl" value={form.shortDescription} onChange={(e) => set("shortDescription", e.target.value)} required />
             <RichTextEditor value={form.descriptionHtml} onChange={(html) => set("descriptionHtml", html)} />
           </section>
 
@@ -210,7 +211,7 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
             </h2>
             {form.variants.map((v, i) => (
               <div key={i} className="grid grid-cols-[1fr_1fr_80px_auto] items-end gap-2">
-                <Input label="رنگ" value={v.color} onChange={(e) => setForm((f) => ({ ...f, variants: f.variants.map((vv, j) => (j === i ? { ...vv, color: e.target.value } : vv)) }))} />
+                <Input label="رنگ" dir="rtl" value={v.color} onChange={(e) => setForm((f) => ({ ...f, variants: f.variants.map((vv, j) => (j === i ? { ...vv, color: e.target.value } : vv)) }))} />
                 <Input label="کد متغیر" value={v.sku} dir="ltr" onChange={(e) => setForm((f) => ({ ...f, variants: f.variants.map((vv, j) => (j === i ? { ...vv, sku: e.target.value.toUpperCase() } : vv)) }))} />
                 <Input label="موجودی" value={String(v.stock)} inputMode="numeric" onChange={(e) => setForm((f) => ({ ...f, variants: f.variants.map((vv, j) => (j === i ? { ...vv, stock: parseInt(e.target.value.replace(/[^\d]/g, "")) || 0 } : vv)) }))} />
                 <button type="button" onClick={() => setForm((f) => ({ ...f, variants: f.variants.filter((_, j) => j !== i) }))} className="mb-1 text-sm text-red-400" aria-label={`حذف متغیر ${i + 1}`}>
@@ -229,24 +230,16 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
 
           <section className="space-y-4 rounded-xl border border-elevated bg-surface p-5" aria-label="فیلدهای سئو">
             <h2 className="text-sm font-bold text-foreground">سئو</h2>
-            <Input label="عنوان سئو" value={form.seoTitle ?? ""} onChange={(e) => set("seoTitle", e.target.value)} />
-            <Input label="توضیح سئو" value={form.seoDescription ?? ""} onChange={(e) => set("seoDescription", e.target.value)} />
+            <Input label="عنوان سئو" dir="rtl" value={form.seoTitle ?? ""} onChange={(e) => set("seoTitle", e.target.value)} />
+            <Input label="توضیح سئو" dir="rtl" value={form.seoDescription ?? ""} onChange={(e) => set("seoDescription", e.target.value)} />
           </section>
         </div>
 
         {/* Sidebar */}
         <aside className="h-fit space-y-6 rounded-xl border border-elevated bg-surface p-5" aria-label="مشخصات">
           <h2 className="text-sm font-bold text-foreground">مشخصات</h2>
-          <Input label="قیمت (تومان)" value={String(form.price)} inputMode="numeric" onChange={(e) => set("price", parseInt(e.target.value.replace(/[^\d]/g, "")) || 0)} required />
-          <Input
-            label="قیمت قبل از تخفیف (تومان)"
-            value={form.compareAtPrice != null ? String(form.compareAtPrice) : ""}
-            inputMode="numeric"
-            onChange={(e) => {
-              const n = parseInt(e.target.value.replace(/[^\d]/g, ""));
-              set("compareAtPrice", Number.isNaN(n) ? null : n);
-            }}
-          />
+          <MoneyInput label="قیمت (تومان)" value={form.price} onChange={(v) => set("price", v ?? 0)} required />
+          <MoneyInput label="قیمت قبل از تخفیف (تومان)" value={form.compareAtPrice} onChange={(v) => set("compareAtPrice", v)} />
           <div className="space-y-1">
             <label htmlFor="gender" className="text-sm text-muted">جنسیت</label>
             <select id="gender" value={form.gender} onChange={(e) => set("gender", e.target.value)} className="h-10 w-full rounded-lg border border-elevated bg-background px-2 text-sm text-foreground focus:border-gold focus:outline-none">
@@ -264,9 +257,9 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
               ))}
             </select>
           </div>
-          <Input label="جنس" value={form.material} onChange={(e) => set("material", e.target.value)} required />
-          <Input label="رنگ" value={form.color} onChange={(e) => set("color", e.target.value)} required />
-          <Input label="ابعاد" value={form.dimensions} onChange={(e) => set("dimensions", e.target.value)} required />
+          <Input label="جنس" dir="rtl" value={form.material} onChange={(e) => set("material", e.target.value)} required />
+          <Input label="رنگ" dir="rtl" value={form.color} onChange={(e) => set("color", e.target.value)} required />
+          <Input label="ابعاد" dir="rtl" value={form.dimensions} onChange={(e) => set("dimensions", e.target.value)} required />
           <Input
             label="وزن (گرم)"
             value={form.weight != null ? String(form.weight) : ""}

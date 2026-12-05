@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 interface Props {
   value: string;
@@ -11,14 +11,24 @@ interface Props {
 /**
  * Lightweight rich-text editor built on contentEditable + execCommand.
  * Output HTML is sanitized server-side before storage (defense in depth).
+ *
+ * The DOM is never re-rendered from React while typing: resetting innerHTML
+ * on each keystroke moves the caret back to the start, which makes Persian
+ * text appear to be typed backwards.
  */
 export function RichTextEditor({ value, onChange, label = "توضیحات" }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const lastEmitted = useRef<string>("");
-  // Sync from external value only when it differs from what we last emitted.
-  if (ref.current && value !== ref.current.innerHTML && value !== lastEmitted.current) {
-    ref.current.innerHTML = value;
-  }
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Apply an external value only if it differs from what we last emitted.
+    if (value !== el.innerHTML && value !== lastEmitted.current) {
+      el.innerHTML = value;
+      lastEmitted.current = value;
+    }
+  }, [value]);
 
   const emit = () => {
     if (!ref.current) return;
@@ -58,7 +68,6 @@ export function RichTextEditor({ value, onChange, label = "توضیحات" }: Pr
         onInput={emit}
         onBlur={emit}
         className="min-h-40 rounded-b-lg border border-elevated bg-background p-3 text-sm leading-7 text-foreground focus:border-gold focus:outline-none"
-        dangerouslySetInnerHTML={{ __html: value }}
       />
     </div>
   );

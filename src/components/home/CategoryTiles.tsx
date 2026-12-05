@@ -16,7 +16,7 @@ export async function CategoryTiles() {
   });
 
   const subtitles: Record<string, string> = {
-    "mens-bags": "کوله، دوشی، اداری و لپ‌تاپ",
+    "mens-bags": "کوله، دوشی، اداری، کیف پول و کمربند",
     "womens-bags": "دستی، دوشی، کوله و کیف پول",
   };
 

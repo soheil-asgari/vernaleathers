@@ -35,6 +35,7 @@ const categories: {
       { name: "کیف لپ‌تاپ", slug: "mens-laptop" },
       { name: "کیف اداری", slug: "mens-office" },
       { name: "کیف پول مردانه", slug: "mens-wallet" },
+      { name: "کمربند چرم مردانه", slug: "mens-belt" },
     ],
   },
   {
