@@ -136,6 +136,16 @@ export async function updateOrderStatusAction(
       }
     }
 
+    // Release the discount use claimed at order creation — exactly once, since
+    // only a successful optimistic claim (old status → cancelling status,
+    // never from CANCELLED/REFUNDED back) reaches this point.
+    if (STOCK_RELEASING_STATUSES.includes(status) && order.discountCode) {
+      await tx.discountCode.updateMany({
+        where: { code: order.discountCode, usedCount: { gt: 0 } },
+        data: { usedCount: { decrement: 1 } },
+      });
+    }
+
     await tx.orderEvent.create({
       data: {
         orderId,

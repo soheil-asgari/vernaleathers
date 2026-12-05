@@ -282,6 +282,14 @@ export async function releaseExpiredOrders(): Promise<{ released: number }> {
             });
           }
         }
+        // Release the discount use claimed at order creation — exactly once,
+        // since only a successful PENDING→CANCELLED claim reaches this point.
+        if (order.discountCode) {
+          await tx.discountCode.updateMany({
+            where: { code: order.discountCode, usedCount: { gt: 0 } },
+            data: { usedCount: { decrement: 1 } },
+          });
+        }
         released++;
       });
     } catch (err) {
