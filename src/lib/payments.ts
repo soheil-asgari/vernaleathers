@@ -107,6 +107,19 @@ export async function handlePaymentCallback(
     };
   }
 
+  // Needs manual review: gateway accepted the payment but the order was not
+  // claimable (CANCELLED or otherwise already finalized). Recorded once; the
+  // customer sees a clear message with the ZarinPal ref id.
+  if (payment.status === PaymentStatus.NEEDS_REVIEW) {
+    return {
+      ok: false,
+      alreadyProcessed: true,
+      orderNumber: payment.order.orderNumber,
+      refId: payment.refId ?? undefined,
+      error: "پرداخت شما انجام شده اما سفارش قابل تأیید خودکار نیست. این تراکنش برای بررسی دستی ثبت شد. کد پیگیری درگاه: " + (payment.refId ?? "—"),
+    };
+  }
+
   // Cancelled / failed at the gateway.
   if (gatewayStatus.toUpperCase() !== "OK") {
     await prisma.payment.update({
@@ -144,7 +157,8 @@ export async function handlePaymentCallback(
   }
 
   // Success path inside a transaction. Re-check payment status atomically so
-  // concurrent/refreshed callbacks cannot double-apply.
+  // concurrent/refreshed callbacks cannot double-apply. Only a PENDING order
+  // may become PAID; anything else is recorded for manual review, untouched.
   try {
     await prisma.$transaction(async (tx) => {
       // Atomic claim: only PENDING -> SUCCESS transition proceeds.
@@ -162,10 +176,23 @@ export async function handlePaymentCallback(
         throw new AlreadyProcessedError();
       }
 
-      await tx.order.update({
-        where: { id: payment.orderId },
-        data: { status: OrderStatus.PAID, trackingCode: verify.refId },
+      // Conditional order claim: only PENDING -> PAID. A CANCELLED or already
+      // finalized order is never modified; flag the payment for manual review.
+      const orderClaimed = await tx.order.updateMany({
+        where: { id: payment.orderId, status: OrderStatus.PENDING },
+        data: { status: OrderStatus.PAID, gatewayRefId: verify.refId },
       });
+      if (orderClaimed.count === 0) {
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: PaymentStatus.NEEDS_REVIEW,
+            refId: verify.refId,
+            rawResponse: safeJson(verify.raw),
+          },
+        });
+        throw new NeedsReviewError();
+      }
 
       // Stock was already reserved at order creation; nothing to decrement.
       // Record discount usage and clear the user's cart.
@@ -187,6 +214,20 @@ export async function handlePaymentCallback(
         alreadyProcessed: true,
         orderNumber: payment.order.orderNumber,
         refId: verify.refId,
+      };
+    }
+    if (err instanceof NeedsReviewError) {
+      console.error(
+        `[Payment] order ${payment.order.orderNumber} not claimable (status=${payment.order.status}); payment flagged NEEDS_REVIEW, refId=${verify.refId}`
+      );
+      return {
+        ok: false,
+        alreadyProcessed: true,
+        orderNumber: payment.order.orderNumber,
+        refId: verify.refId,
+        error:
+          "پرداخت شما با موفقیت انجام شده اما سفارش قابل تأیید خودکار نیست. این تراکنش برای بررسی دستی ثبت شد و کارشناسان ما با شما تماس می‌گیرند. کد پیگیری درگاه: " +
+          (verify.refId ?? "—"),
       };
     }
     throw err;
@@ -266,5 +307,12 @@ function safeJson(value: unknown): string | null {
 class AlreadyProcessedError extends Error {
   constructor() {
     super("payment already processed");
+  }
+}
+
+/** Gateway verified the payment but the order was not PENDING: manual review. */
+class NeedsReviewError extends Error {
+  constructor() {
+    super("order not claimable; payment needs manual review");
   }
 }

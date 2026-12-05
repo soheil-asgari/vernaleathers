@@ -24,6 +24,8 @@ export async function GET(request: NextRequest) {
   try {
     const result = await handlePaymentCallback(authority, status);
 
+    // NEEDS_REVIEW / other non-ok outcomes go to the failure page with the
+    // ref id surfaced inside the Persian reason text.
     if (result.ok && result.orderNumber) {
       const params = new URLSearchParams({ order: result.orderNumber });
       if (result.refId) params.set("ref", result.refId);

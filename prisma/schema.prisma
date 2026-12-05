@@ -169,7 +169,8 @@ model Order {
   addressJson   String // address snapshot (JSON)
   discountCode  String? // applied discount code (restored if order expires)
   expiresAt     DateTime? // stock reservation timeout; PENDING orders older than this are released
-  trackingCode  String?
+  trackingCode  String? // shipping tracking code (post/courier)
+  gatewayRefId  String? // ZarinPal ref id (payment reference, distinct from shipping tracking)
   refundedAt    DateTime?
   createdAt     DateTime    @default(now())
 

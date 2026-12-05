@@ -50,7 +50,7 @@ export default async function PaymentSuccessPage({ searchParams }: Props) {
               <div className="flex justify-between border-b border-elevated pb-2">
                 <dt className="text-muted">شماره پیگیری پرداخت</dt>
                 <dd dir="ltr" className="text-foreground">
-                  {(sp.ref || order.trackingCode) ?? "—"}
+                  {sp.ref ?? order.gatewayRefId ?? "—"}
                 </dd>
               </div>
               <div className="flex justify-between border-b border-elevated pb-2">
