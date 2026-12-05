@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser, getUserCart } from "@/lib/session";
 import { getCartWithProducts } from "@/lib/cart";
 import { getSettings } from "@/lib/settings";
-import { applyDiscountCode } from "@/lib/discount";
+import { applyDiscountCode, claimDiscountUse } from "@/lib/discount";
 import { addressSchema } from "@/lib/validation";
 import { ORDER_EXPIRY_MINUTES } from "@/lib/payments";
 
@@ -82,8 +82,9 @@ async function createOrderWithReservation(params: {
   shippingCost: number;
   discountTotal: number;
   discountCode?: string;
+  discountMaxUses?: number | null;
 }): Promise<{ ok: true; orderNumber: string } | { ok: false; error: string }> {
-  const { userId, addressSnapshot, lines, subtotal, shippingCost, discountTotal, discountCode } = params;
+  const { userId, addressSnapshot, lines, subtotal, shippingCost, discountTotal, discountCode, discountMaxUses } = params;
   const total = subtotal - discountTotal + shippingCost;
 
   // Retry loop for unique-constraint collisions on orderNumber.
@@ -102,6 +103,12 @@ async function createOrderWithReservation(params: {
               throw new Error("موجودی کافی نیست");
             }
           }
+        }
+
+        // Atomic discount claim: conditional increment inside the same
+        // transaction — maxUses can never be exceeded by concurrent orders.
+        if (discountCode) {
+          await claimDiscountUse(tx, discountCode, discountMaxUses);
         }
 
         await tx.order.create({
@@ -135,6 +142,9 @@ async function createOrderWithReservation(params: {
       }
       if (err instanceof Error && err.message === "موجودی کافی نیست") {
         return { ok: false, error: "موجودی کافی نیست" };
+      }
+      if (err instanceof Error && err.message.includes("کد تخفیف")) {
+        return { ok: false, error: err.message };
       }
       throw err;
     }
@@ -188,14 +198,18 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<Checkout
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
 
-  // Discount
+  // Discount: computed on the server from the real cart subtotal.
+  // Client-sent amounts are never trusted; usage is claimed atomically
+  // inside the order transaction (see createOrderWithReservation).
   let discountTotal = 0;
   let usedCode: string | undefined;
+  let discountMaxUses: number | null | undefined;
   if (input.discountCode) {
     const dc = await applyDiscountCode(input.discountCode, subtotal);
     if (!dc.ok) return { ok: false, error: dc.error };
     discountTotal = dc.discount;
     usedCode = dc.code;
+    discountMaxUses = dc.maxUses;
   }
 
   // Shipping
@@ -221,6 +235,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<Checkout
     shippingCost,
     discountTotal,
     discountCode: usedCode,
+    discountMaxUses,
   });
 
   if (!result.ok) return { ok: false, error: result.error };

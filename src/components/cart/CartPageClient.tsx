@@ -114,10 +114,11 @@ export function CartPageClient({
   const checkCode = async () => {
     if (!codeInput.trim()) return;
     setChecking(true);
+    // Subtotal is computed server-side from the real cart — only the code is sent.
     const res = await fetch("/api/cart/discount", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: codeInput, subtotal }),
+      body: JSON.stringify({ code: codeInput }),
     });
     const data = await res.json();
     setChecking(false);

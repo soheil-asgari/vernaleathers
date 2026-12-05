@@ -195,13 +195,8 @@ export async function handlePaymentCallback(
       }
 
       // Stock was already reserved at order creation; nothing to decrement.
-      // Record discount usage and clear the user's cart.
-      if (payment.order.discountCode) {
-        await tx.discountCode.updateMany({
-          where: { code: payment.order.discountCode },
-          data: { usedCount: { increment: 1 } },
-        });
-      }
+      // Discount usage is claimed atomically at order creation (checkout
+      // transaction) — only the user's cart is cleared here.
       if (payment.order.userId) {
         const cart = await tx.cart.findFirst({ where: { userId: payment.order.userId } });
         if (cart) await tx.cartItem.deleteMany({ where: { cartId: cart.id } });

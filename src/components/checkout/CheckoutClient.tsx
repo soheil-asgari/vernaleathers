@@ -60,6 +60,13 @@ export function CheckoutClient({
   const [step, setStep] = useState(1);
   const [placing, setPlacing] = useState(false);
 
+  // Discount code: only the CODE travels to the server; the discount amount
+  // is always computed server-side from the real cart.
+  const [codeInput, setCodeInput] = useState("");
+  const [checkingCode, setCheckingCode] = useState(false);
+  const [discountCode, setDiscountCode] = useState<string | null>(null);
+  const [discountAmount, setDiscountAmount] = useState(0);
+
   // Address step
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
     addresses.length > 0 ? addresses[0].id : null
@@ -109,12 +116,35 @@ export function CheckoutClient({
     setFormError("آدرس تحویل را انتخاب کنید.");
   };
 
+  const checkCode = async () => {
+    if (!codeInput.trim()) return;
+    setCheckingCode(true);
+    try {
+      const res = await fetch("/api/cart/discount", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: codeInput }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        toast.error(data.error ?? "کد تخفیف معتبر نیست");
+        return;
+      }
+      setDiscountCode(data.code);
+      setDiscountAmount(data.discount);
+      toast.success("کد تخفیف اعمال شد");
+    } finally {
+      setCheckingCode(false);
+    }
+  };
+
   const placeOrder = async () => {
     setPlacing(true);
     const res = await placeOrderAction({
       addressId: showNewForm ? undefined : selectedAddressId ?? undefined,
       newAddress: showNewForm ? newAddress : undefined,
       shipping,
+      discountCode: discountCode ?? undefined,
     });
     if (!res.ok) {
       setPlacing(false);
@@ -399,18 +429,38 @@ export function CheckoutClient({
               </li>
             ))}
           </ul>
+          <div className="mb-4 flex gap-2 border-t border-elevated pt-3">
+            <input
+              type="text"
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value)}
+              placeholder="کد تخفیف"
+              aria-label="کد تخفیف"
+              dir="ltr"
+              className="flex-1 rounded-lg border border-elevated bg-elevated/40 px-3 py-2 text-sm text-foreground focus:border-gold focus:outline-none"
+            />
+            <Button size="sm" variant="outline" onClick={checkCode} disabled={checkingCode || !codeInput.trim()}>
+              {checkingCode ? "…" : "اعمال"}
+            </Button>
+          </div>
           <dl className="space-y-2 border-t border-elevated pt-3 text-sm">
             <div className="flex justify-between">
               <dt className="text-muted">جمع کالاها</dt>
               <dd>{formatPrice(subtotal)}</dd>
             </div>
+            {discountCode && discountAmount > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-muted">تخفیف (<span dir="ltr">{discountCode}</span>)</dt>
+                <dd className="text-gold-light">− {formatPrice(discountAmount)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-muted">هزینه ارسال</dt>
               <dd>{freeShipping ? "رایگان" : formatPrice(shippingCost)}</dd>
             </div>
             <div className="flex justify-between border-t border-elevated pt-2 text-base font-bold">
               <dt>مبلغ قابل پرداخت</dt>
-              <dd className="text-gold">{formatPrice(total)}</dd>
+              <dd className="text-gold">{formatPrice(total - discountAmount)}</dd>
             </div>
           </dl>
         </aside>

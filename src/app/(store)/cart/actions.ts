@@ -53,11 +53,13 @@ export async function removeItemAction(itemId: string): Promise<CartState> {
   return { ok: true };
 }
 
-/** Validate a discount code against the current subtotal. */
+/** Validate a discount code against the server-computed cart subtotal. */
 export async function checkDiscountAction(
-  code: string,
-  subtotal: number
+  code: string
 ): Promise<{ ok: boolean; discount?: number; error?: string }> {
+  const cart = await getUserCart((await getCurrentUser())!.id);
+  const lines = await getCartWithProducts(cart.id);
+  const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
   const res = await applyDiscountCode(code, subtotal);
   if (!res.ok) return { ok: false, error: res.error };
   return { ok: true, discount: res.discount };
