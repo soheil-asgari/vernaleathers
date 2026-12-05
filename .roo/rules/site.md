@@ -2,7 +2,7 @@
 
 Add Zoo Code rule guidance here.
 
-
+Rules: never edit an applied Prisma migration (always add a new one). Temporary/diagnostic files go in /tmp, never in the repo. Commit only files that belong to the current task. Each task ends with: tsc, lint, tests, next build, then commit and push.
 
 PROJECT: Online store for men's and women's genuine leather bags.
 LANGUAGE: Persian (fa-IR), full RTL. All user-facing text in Persian. Code, comments, commit messages, and variable names in English.
