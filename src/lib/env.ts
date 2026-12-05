@@ -37,7 +37,16 @@ const schema = z.object({
   NEXT_PUBLIC_ENV: z.enum(["staging", "production"]).default("staging"),
 
   // Auth
-  AUTH_SECRET: z.string().min(16, "AUTH_SECRET باید حداقل ۱۶ کاراکتر باشد.").optional(),
+  AUTH_SECRET: z
+    .string()
+    .min(32, "AUTH_SECRET باید حداقل ۳۲ کاراکتر باشد. Generate: openssl rand -hex 32")
+    .refine(
+      (v) =>
+        process.env.NEXT_PUBLIC_ENV === "production"
+          ? !/^(verna-dev|change-me|changeme)/i.test(v)
+          : true,
+      "AUTH_SECRET پیش‌فرض توسعه در production مجاز نیست."
+    ),
 
   // Payment (ZarinPal)
   ZARINPAL_MERCHANT_ID: z.string().default(""),
@@ -46,23 +55,22 @@ const schema = z.object({
   // Cron
   CRON_SECRET: z.string().optional(),
 
-  // SMS (sms.ir)
+  // SMS (sms.ir) — line number and template IDs are configured in the
+  // sms.ir panel and must be supplied via environment variables.
   SMSIR_API_KEY: z.string().optional(),
-  SMSIR_LINE_NUMBER: z.string().default("30002108004940"),
+  SMSIR_LINE_NUMBER: z.string().optional(),
   ADMIN_NOTIFY_PHONE: z.string().optional(),
 
-  // sms.ir template IDs (from the sms.ir panel). Defaults are the store's
-  // production templates — override via env if they change.
-  SMSIR_TPL_LOGIN_OTP: z.string().default("348791"),
-  SMSIR_TPL_REGISTER_OTP: z.string().default("797157"),
-  SMSIR_TPL_FORGOT_OTP: z.string().default("838857"),
-  SMSIR_TPL_CART_REMINDER: z.string().default("316576"),
-  SMSIR_TPL_ORDER_PLACED: z.string().default("675296"),
-  SMSIR_TPL_ORDER_ADMIN: z.string().default("448866"),
-  SMSIR_TPL_ORDER_APPROVED: z.string().default("117603"),
-  SMSIR_TPL_ORDER_PREPARING: z.string().default("736203"),
-  SMSIR_TPL_SHIPPED_TEHRAN: z.string().default("552259"),
-  SMSIR_TPL_SHIPPED_POST: z.string().default("844580"),
+  SMSIR_TPL_LOGIN_OTP: z.string().optional(),
+  SMSIR_TPL_REGISTER_OTP: z.string().optional(),
+  SMSIR_TPL_FORGOT_OTP: z.string().optional(),
+  SMSIR_TPL_CART_REMINDER: z.string().optional(),
+  SMSIR_TPL_ORDER_PLACED: z.string().optional(),
+  SMSIR_TPL_ORDER_ADMIN: z.string().optional(),
+  SMSIR_TPL_ORDER_APPROVED: z.string().optional(),
+  SMSIR_TPL_ORDER_PREPARING: z.string().optional(),
+  SMSIR_TPL_SHIPPED_TEHRAN: z.string().optional(),
+  SMSIR_TPL_SHIPPED_POST: z.string().optional(),
 
   // Seed-only: initial admin credentials. Not required at app runtime —
   // only consumed by `prisma/seed.ts` (validated there via this helper).

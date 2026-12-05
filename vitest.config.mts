@@ -15,6 +15,11 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
+    env: {
+      // Auth secret is now required at module load (no dev fallback); provide
+      // a deterministic test-only secret (min 32 chars) for every worker.
+      AUTH_SECRET: "test-secret-0123456789abcdef0123456789abcdef",
+    },
     // vitest 5's default "forks" pool breaks under Node 24 on Windows
     // ("Cannot read properties of undefined (reading 'config')" in the
     // worker); the vmThreads pool is verified to run the whole suite on

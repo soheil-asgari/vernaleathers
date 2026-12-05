@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash, randomBytes, createHmac } from "crypto";
+import { createHash, randomBytes, createHmac, timingSafeEqual } from "crypto";
 import { prisma } from "./prisma";
 import { sendLoginOtp, sendRegisterOtp } from "./notifications";
 import {
@@ -13,7 +13,25 @@ import {
   OTP_WINDOW_MS,
 } from "./rateLimit";
 
-const SESSION_SECRET = process.env.AUTH_SECRET ?? "verna-dev-secret-change-me";
+// Fail fast: without AUTH_SECRET sessions/OTP hashing would be forgeable.
+// env.ts validates length (>=32) and production constraints; this direct read
+// keeps module-level constants safe even when getEnv() hasn't run yet.
+const SESSION_SECRET = process.env.AUTH_SECRET ?? "";
+if (!SESSION_SECRET) {
+  throw new Error("AUTH_SECRET تنظیم نشده است.");
+}
+
+/** Constant-time string comparison (pads to equal length to avoid length leak). */
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ab.length !== bb.length) {
+    // Still compare against itself to keep timing uniform, then fail.
+    timingSafeEqual(ab, ab);
+    return false;
+  }
+  return timingSafeEqual(ab, bb);
+}
 const SESSION_TTL_DAYS = 30;
 export const SESSION_COOKIE = "verna_session";
 
@@ -32,7 +50,7 @@ function verifySessionToken(token: string): string | null {
   if (parts.length !== 3) return null;
   const [userId, ts, sig] = parts;
   const expected = createHmac("sha256", SESSION_SECRET).update(`${userId}.${ts}`).digest("hex");
-  if (sig !== expected) return null;
+  if (!safeEqual(sig, expected)) return null;
   const age = Date.now() - Number(ts);
   if (Number.isNaN(age) || age > SESSION_TTL_DAYS * 24 * 3600 * 1000) return null;
   return userId;

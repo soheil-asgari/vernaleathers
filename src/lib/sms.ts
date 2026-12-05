@@ -81,7 +81,7 @@ class SmsIrProvider implements SmsProvider {
 
 export function getSmsProvider(): SmsProvider {
   const env = getEnv();
-  if (env.SMSIR_API_KEY) {
+  if (env.SMSIR_API_KEY && env.SMSIR_LINE_NUMBER) {
     return new SmsIrProvider(env.SMSIR_API_KEY, env.SMSIR_LINE_NUMBER);
   }
   return new ConsoleSmsProvider();
