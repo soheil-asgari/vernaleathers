@@ -3,13 +3,19 @@ import "server-only";
 import { createHash, randomBytes, createHmac } from "crypto";
 import { prisma } from "./prisma";
 import { sendLoginOtp, sendRegisterOtp } from "./notifications";
+import {
+  hitRateLimit,
+  OTP_MAX_SENDS_PER_PHONE,
+  OTP_MAX_SENDS_PER_IP,
+  OTP_MAX_VERIFY_FAILURES_PER_PHONE,
+  OTP_MAX_VERIFY_FAILURES_PER_IP,
+  OTP_MAX_ATTEMPTS_PER_CODE,
+  OTP_WINDOW_MS,
+} from "./rateLimit";
 
 const SESSION_SECRET = process.env.AUTH_SECRET ?? "verna-dev-secret-change-me";
 const SESSION_TTL_DAYS = 30;
 export const SESSION_COOKIE = "verna_session";
-
-/** In-memory OTP rate limiter: max 3 sends per phone per 10 minutes. */
-const otpAttempts = new Map<string, number[]>(); // phone -> timestamps
 
 function hashOtp(phone: string, code: string): string {
   return createHash("sha256").update(`${phone}:${code}:${SESSION_SECRET}`).digest("hex");
@@ -32,16 +38,25 @@ function verifySessionToken(token: string): string | null {
   return userId;
 }
 
-/** Issue an OTP for the phone. Returns whether sending is allowed. */
-export async function requestOtp(phone: string): Promise<{ ok: boolean; error?: string }> {
-  const now = Date.now();
-  const windowMs = 10 * 60 * 1000;
-  const attempts = (otpAttempts.get(phone) ?? []).filter((t) => now - t < windowMs);
-  if (attempts.length >= 3) {
+/**
+ * Issue an OTP for the phone. Returns whether sending is allowed.
+ * Send rate is limited per phone AND per IP via the DB-backed limiter.
+ */
+export async function requestOtp(
+  phone: string,
+  ip?: string
+): Promise<{ ok: boolean; error?: string }> {
+  // Pre-check without consuming a hit so we don't count blocked attempts.
+  const limitedPhone = await hitRateLimit(`otp:send:phone:${phone}`, OTP_MAX_SENDS_PER_PHONE);
+  if (limitedPhone) {
     return { ok: false, error: "تعداد درخواست کد زیاد است. بعداً تلاش کنید." };
   }
-  attempts.push(now);
-  otpAttempts.set(phone, attempts);
+  if (ip) {
+    const limitedIp = await hitRateLimit(`otp:send:ip:${ip}`, OTP_MAX_SENDS_PER_IP);
+    if (limitedIp) {
+      return { ok: false, error: "تعداد درخواست کد زیاد است. بعداً تلاش کنید." };
+    }
+  }
 
   const code = String(randomBytes(3).readUIntBE(0, 3) % 1_000_000).padStart(6, "0");
   await prisma.otpCode.deleteMany({ where: { phone, usedAt: null } });
@@ -49,7 +64,7 @@ export async function requestOtp(phone: string): Promise<{ ok: boolean; error?: 
     data: {
       phone,
       code: hashOtp(phone, code),
-      expiresAt: new Date(now + 5 * 60 * 1000),
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
     },
   });
   // Existing user → login template; new phone → registration template.
@@ -63,17 +78,46 @@ export async function requestOtp(phone: string): Promise<{ ok: boolean; error?: 
   return { ok: true };
 }
 
-/** Verify an OTP and return the user id (creating the user if needed). */
+/**
+ * Verify an OTP and return the user id (creating the user if needed).
+ * Wrong attempts are counted per phone AND per IP in the DB (window-limited);
+ * the pending code itself is invalidated after 5 wrong attempts.
+ */
 export async function verifyOtp(
   phone: string,
   code: string,
-  name?: string
+  name?: string,
+  ip?: string
 ): Promise<{ ok: boolean; userId?: string; isNew?: boolean; error?: string }> {
+  const limitedPhone = await hitRateLimit(
+    `otp:verify:phone:${phone}`,
+    OTP_MAX_VERIFY_FAILURES_PER_PHONE
+  );
+  const limitedIp = ip
+    ? await hitRateLimit(`otp:verify:ip:${ip}`, OTP_MAX_VERIFY_FAILURES_PER_IP)
+    : false;
+  if (limitedPhone || limitedIp) {
+    return { ok: false, error: "تعداد تلاش‌های ناموفق زیاد است. کمی بعد دوباره امتحان کنید." };
+  }
+
   const record = await prisma.otpCode.findFirst({
     where: { phone, usedAt: null, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: "desc" },
   });
   if (!record || record.code !== hashOtp(phone, code)) {
+    if (record) {
+      // Consume an attempt; invalidate the code once the limit is reached.
+      const updated = await prisma.otpCode.updateMany({
+        where: { id: record.id, failedAttempts: { lt: OTP_MAX_ATTEMPTS_PER_CODE } },
+        data: { failedAttempts: { increment: 1 } },
+      });
+      if (updated.count === 0) {
+        await prisma.otpCode.update({
+          where: { id: record.id },
+          data: { usedAt: new Date() },
+        });
+      }
+    }
     return { ok: false, error: "کد تأیید نامعتبر یا منقضی است" };
   }
   await prisma.otpCode.update({ where: { id: record.id }, data: { usedAt: new Date() } });

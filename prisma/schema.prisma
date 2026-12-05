@@ -33,16 +33,24 @@ model User {
 
 // Pending OTP: stored separately so unregistered phones can also log in.
 model OtpCode {
-  id        String    @id @default(cuid())
-  phone     String
-  code      String // hashed
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-  user      User?     @relation(fields: [userId], references: [id])
-  userId    String?
+  id             String    @id @default(cuid())
+  phone          String
+  code           String // hashed
+  expiresAt      DateTime
+  usedAt         DateTime?
+  failedAttempts Int       @default(0) // wrong-code attempts; code invalidated after 5
+  createdAt      DateTime  @default(now())
+  user           User?     @relation(fields: [userId], references: [id])
+  userId         String?
 
   @@index([phone])
+}
+
+// Generic DB-backed sliding-window rate limiter (OTP send/verify, per phone/IP).
+model RateLimitBucket {
+  key         String   @id // e.g. "otp:send:phone:0912..." or "otp:verify:ip:1.2.3.4"
+  count       Int      @default(0)
+  windowStart DateTime
 }
 
 // Editable store settings (shipping prices, thresholds, contact info).

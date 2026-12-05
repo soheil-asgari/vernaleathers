@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -12,10 +12,20 @@ import { mergeGuestCart } from "@/lib/cart";
 
 const MONTH = 30 * 24 * 3600;
 
+/** Best-effort client IP from proxy headers (for the OTP rate limiter). */
+async function clientIp(): Promise<string | undefined> {
+  const h = await headers();
+  return (
+    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    h.get("x-real-ip") ||
+    undefined
+  );
+}
+
 export async function sendOtpAction(formData: FormData): Promise<{ ok: boolean; error?: string }> {
   const parsed = phoneSchema.safeParse(String(formData.get("phone") ?? ""));
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const result = await requestOtp(parsed.data);
+  const result = await requestOtp(parsed.data, await clientIp());
   if (!result.ok) return { ok: false, error: result.error };
   return { ok: true };
 }
@@ -27,7 +37,7 @@ export async function verifyOtpAction(formData: FormData): Promise<{ ok: boolean
   if (!phoneParsed.success) return { ok: false, error: "شماره موبایل معتبر نیست" };
   if (!codeParsed.success) return { ok: false, error: "کد ۶ رقمی را وارد کنید" };
 
-  const result = await verifyOtp(phoneParsed.data, codeParsed.data, name);
+  const result = await verifyOtp(phoneParsed.data, codeParsed.data, name, await clientIp());
   if (!result.ok) return { ok: false, error: result.error };
 
   await signIn(result.userId!, String(phoneParsed.data));

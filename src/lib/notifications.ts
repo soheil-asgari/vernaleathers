@@ -16,20 +16,6 @@ import { getEnv } from "./env";
 import { sendPlainSms, sendTemplatedSms } from "./sms";
 import { formatPrice } from "./formatPrice";
 
-/** OTP rate limiting: max 3 sends per phone per 10 minutes (shared by all OTP events). */
-const otpAttempts = new Map<string, number[]>();
-const OTP_WINDOW_MS = 10 * 60 * 1000;
-const OTP_MAX_SENDS = 3;
-
-export function otpRateLimited(phone: string): boolean {
-  const now = Date.now();
-  const attempts = (otpAttempts.get(phone) ?? []).filter((t) => now - t < OTP_WINDOW_MS);
-  if (attempts.length >= OTP_MAX_SENDS) return true;
-  attempts.push(now);
-  otpAttempts.set(phone, attempts);
-  return false;
-}
-
 /** Cart-reminder dedup: one reminder per user per 24 hours. */
 const CART_REMINDER_TTL_MS = 24 * 3600 * 1000;
 const cartReminders = new Map<string, number>(); // userId -> last sent timestamp
@@ -49,21 +35,18 @@ function tplId(name: keyof ReturnType<typeof getEnv> & string): string | undefin
   return env[name];
 }
 
-/** 1) Login OTP (#CODE#) */
+/** 1) Login OTP (#CODE#) — send-limiting is done in requestOtp (DB-backed). */
 export async function sendLoginOtp(phone: string, code: string): Promise<boolean> {
-  if (otpRateLimited(phone)) return false;
   return sendTemplatedSms("LOGIN_OTP", phone, tplId("SMSIR_TPL_LOGIN_OTP"), { CODE: code });
 }
 
 /** 2) Registration OTP (#CODE#) */
 export async function sendRegisterOtp(phone: string, code: string): Promise<boolean> {
-  if (otpRateLimited(phone)) return false;
   return sendTemplatedSms("REGISTER_OTP", phone, tplId("SMSIR_TPL_REGISTER_OTP"), { CODE: code });
 }
 
 /** 4) Forgot-password OTP (#CODE#) */
 export async function sendForgotOtp(phone: string, code: string): Promise<boolean> {
-  if (otpRateLimited(phone)) return false;
   return sendTemplatedSms("FORGOT_OTP", phone, tplId("SMSIR_TPL_FORGOT_OTP"), { CODE: code });
 }
 

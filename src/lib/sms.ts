@@ -102,8 +102,24 @@ type SmsLogEvent =
   | "PAYMENT_REVIEW";
 
 /**
+ * Redact OTP codes (and anything secret-shaped) before persisting to SmsLog.
+ * Values for sensitive keys (CODE, TOKEN, ...) and 4-8 digit code-like values
+ * are replaced so the plain OTP never reaches the database.
+ */
+function redactParams(params: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(params)) {
+    out[k] = /(code|otp|token|secret|password)/i.test(k) || /^\d{4,8}$/.test(v.trim())
+      ? "[REDACTED]"
+      : v;
+  }
+  return out;
+}
+
+/**
  * Send a template SMS and persist the outcome to SmsLog. Never throws —
  * SMS is best-effort by design and callers should not fail on it.
+ * OTP codes are redacted before logging.
  */
 export async function sendTemplatedSms(
   event: SmsLogEvent,
@@ -131,7 +147,7 @@ export async function sendTemplatedSms(
   }
   try {
     await prisma.smsLog.create({
-      data: { phone, event, ok, error, paramsJson: JSON.stringify(params) },
+      data: { phone, event, ok, error, paramsJson: JSON.stringify(redactParams(params)) },
     });
   } catch (e) {
     console.error(`[SMS] logging ${event} failed:`, e);
