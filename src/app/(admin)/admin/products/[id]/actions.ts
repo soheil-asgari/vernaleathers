@@ -73,6 +73,20 @@ function validate(data: ProductEditorData): string | null {
 }
 
 /** Create or update a product. Audited; slug auto-generated when blank. */
+/** Return `base`, or `base-2`, `base-3`, … until a slug not used by another product. */
+async function resolveUniqueSlug(base: string, excludeId?: string): Promise<string> {
+  let slug = base;
+  for (let i = 2; ; i++) {
+    const existing = await prisma.product.findFirst({
+      where: { slug, ...(excludeId ? { id: { not: excludeId } } : {}) },
+      select: { id: true },
+    });
+    if (!existing) return slug;
+    slug = `${base}-${i}`;
+  }
+}
+
+/** Create or update a product. Audited; slug auto-generated when blank. */
 export async function saveProductAction(data: ProductEditorData): Promise<SaveResult> {
   let admin;
   try {
@@ -84,16 +98,17 @@ export async function saveProductAction(data: ProductEditorData): Promise<SaveRe
   const err = validate(data);
   if (err) return { ok: false, error: err };
 
-  const slug = slugify(data.slug || data.name) || `product-${Date.now().toString(36)}`;
   const description = sanitizeHtml(data.descriptionHtml);
+  const slug = await resolveUniqueSlug(
+    slugify(data.slug || data.name) || `product-${Date.now().toString(36)}`,
+    data.id || undefined
+  );
 
   try {
     let productId: string;
     if (data.id) {
       const before = await prisma.product.findUnique({ where: { id: data.id } });
       if (!before) return { ok: false, error: "محصول یافت نشد." };
-      const dup = await prisma.product.findFirst({ where: { slug, id: { not: data.id } } });
-      if (dup) return { ok: false, error: "اسلاگ تکراری است." };
       const updated = await prisma.product.update({
         where: { id: data.id },
         data: {
@@ -124,8 +139,6 @@ export async function saveProductAction(data: ProductEditorData): Promise<SaveRe
     } else {
       const dupSku = await prisma.product.findFirst({ where: { sku: { equals: data.sku.trim().toUpperCase(), mode: "insensitive" } } });
       if (dupSku) return { ok: false, error: "کد محصول تکراری است." };
-      const dup = await prisma.product.findFirst({ where: { slug: { equals: slug, mode: "insensitive" } } });
-      if (dup) return { ok: false, error: "اسلاگ تکراری است." };
       const created = await prisma.product.create({
         data: {
           sku: data.sku.trim().toUpperCase(),

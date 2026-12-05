@@ -49,9 +49,11 @@ export function ProductTabs({ product }: { product: ProductDetail }) {
       {/* Panels */}
       <div className="py-6">
         {active === "description" && (
-          <div className="prose-invert space-y-4 text-sm leading-8 text-foreground/85" role="tabpanel">
-            <p>{product.description}</p>
-          </div>
+          <div
+            className="prose-invert space-y-4 text-sm leading-8 text-foreground/85"
+            role="tabpanel"
+            dangerouslySetInnerHTML={{ __html: product.description }}
+          />
         )}
 
         {active === "specs" && (
