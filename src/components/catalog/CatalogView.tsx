@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CatalogPendingOverlay } from "@/components/catalog/CatalogPendingOverlay";
 import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ProductCardSkeleton } from "@/components/ui/Skeleton";
@@ -67,7 +68,7 @@ export async function CatalogView({
           <FilterSidebar facets={facets} />
         </Suspense>
 
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <Suspense fallback={null}>
               <ResultsCount total={result.total} page={result.page} perPage={PER_PAGE} />
@@ -81,6 +82,8 @@ export async function CatalogView({
               </Suspense>
             </div>
           </div>
+
+          <CatalogPendingOverlay />
 
           {result.products.length === 0 ? (
             <EmptyState

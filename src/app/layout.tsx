@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { Toaster } from "@/components/ui/Toast";
@@ -28,6 +28,13 @@ import { SITE_URL } from "@/lib/siteUrl";
 // indexes until go-live. Inlined at build time. Production pages are fully
 // indexable.
 const isProduction = process.env.NEXT_PUBLIC_ENV === "production";
+
+// Native viewport: without this the browser renders at a desktop width on
+// mobile and the user must pinch-zoom out to see the full layout.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

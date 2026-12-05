@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";
 import { formatPrice } from "@/lib/formatPrice";
 import { toFa } from "@/lib/toFa";
 import { PRICE_MAX, PRICE_MIN, buildCatalogQuery } from "@/lib/catalogParams";
+import { runCatalogNav } from "@/lib/catalogPending";
 
 export interface Facets {
   colors: string[];
@@ -23,6 +24,7 @@ interface FilterPanelProps {
 function FilterBody({ facets, onClose }: FilterPanelProps) {
   const router = useRouter();
   const sp = useSearchParams();
+  const [, startTransition] = useTransition();
 
   const selectedColors = sp.get("colors")?.split(",").filter(Boolean) ?? [];
   const selectedMaterials = sp.get("materials")?.split(",").filter(Boolean) ?? [];
@@ -42,7 +44,11 @@ function FilterBody({ facets, onClose }: FilterPanelProps) {
         ...patch,
         page: 1,
       } as unknown as Parameters<typeof buildCatalogQuery>[1]);
-      router.push(qs ? `?${qs}` : "?", { scroll: false });
+      // Transition keeps the current grid visible (no blank refresh) while
+      // runCatalogNav shows the skeleton overlay over it.
+      startTransition(() => {
+        void runCatalogNav(() => router.push(qs ? `?${qs}` : "?", { scroll: false }));
+      });
       onClose?.();
     },
     [router, sp, onClose]
@@ -172,7 +178,9 @@ function FilterBody({ facets, onClose }: FilterPanelProps) {
       {/* Clear all */}
       <button
         onClick={() => {
-          router.push("?", { scroll: false });
+          startTransition(() => {
+            void runCatalogNav(() => router.push("?", { scroll: false }));
+          });
           onClose?.();
         }}
         className="flex items-center gap-1 text-sm text-muted hover:text-gold"
