@@ -13,7 +13,7 @@
 
 import "server-only";
 import { getEnv } from "./env";
-import { sendTemplatedSms } from "./sms";
+import { sendPlainSms, sendTemplatedSms } from "./sms";
 import { formatPrice } from "./formatPrice";
 
 /** OTP rate limiting: max 3 sends per phone per 10 minutes (shared by all OTP events). */
@@ -119,6 +119,22 @@ export async function sendShippedPost(phone: string, orderNumber: string, tracki
     ORDER_ID: orderNumber,
     TRACKING: tracking,
   });
+}
+
+/** Notify the admin that a payment needs manual review (best-effort, plain SMS). */
+export async function notifyAdminPaymentNeedsReview(orderNumber: string, refId?: string): Promise<void> {
+  try {
+    const env = getEnv();
+    const phone = env.ADMIN_NOTIFY_PHONE;
+    if (!phone) return;
+    await sendPlainSms(
+      "PAYMENT_REVIEW",
+      phone,
+      `پرداخت سفارش ${orderNumber} نیاز به بررسی دستی دارد. کد پیگیری درگاه: ${refId ?? "—"}. فروشگاه ورنا`
+    );
+  } catch (e) {
+    console.error("[SMS] payment-review notify failed:", e);
+  }
 }
 
 /** Notify the admin about a new order (best-effort, called after payment success). */

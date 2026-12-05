@@ -4,7 +4,7 @@ import { prisma } from "./prisma";
 import { getZarinpalConfig, paymentRequest, paymentVerify, startPayUrl } from "./zarinpal";
 import { PaymentStatus, OrderStatus } from "./constants";
 import { getSmsProvider } from "./sms";
-import { sendOrderPlacedCustomer, notifyAdminNewOrder } from "./notifications";
+import { sendOrderPlacedCustomer, notifyAdminNewOrder, notifyAdminPaymentNeedsReview } from "./notifications";
 import { formatPrice } from "./formatPrice";
 
 /** PENDING orders older than this have their stock reservation released. */
@@ -220,6 +220,8 @@ export async function handlePaymentCallback(
       console.error(
         `[Payment] order ${payment.order.orderNumber} not claimable (status=${payment.order.status}); payment flagged NEEDS_REVIEW, refId=${verify.refId}`
       );
+      // Best-effort admin SMS — never fails the callback flow.
+      await notifyAdminPaymentNeedsReview(payment.order.orderNumber, verify.refId);
       return {
         ok: false,
         alreadyProcessed: true,

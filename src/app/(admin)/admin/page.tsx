@@ -6,6 +6,7 @@ import {
   Coins,
   UserPlus,
   Percent,
+  AlertTriangle,
 } from "lucide-react";
 import { requireAdmin } from "@/lib/admin";
 import { getSettings } from "@/lib/settings";
@@ -21,6 +22,7 @@ import {
   getTopProductsAndCategories,
   getLowStock,
   getFailedPayments,
+  getNeedsReviewPayments,
   type PeriodKey,
 } from "@/lib/adminDashboard";
 import { KpiCard } from "@/components/admin/KpiCard";
@@ -66,13 +68,14 @@ async function DashboardData({
   period: PeriodKey;
   range: ReturnType<typeof resolvePeriod>;
 }) {
-  const [kpis, daily, statusSlices, top, settings, failed] = await Promise.all([
+  const [kpis, daily, statusSlices, top, settings, failed, needsReview] = await Promise.all([
     getKpis(range),
     getDailySales(range),
     getOrdersByStatus(range),
     getTopProductsAndCategories(range),
     getSettings(),
     getFailedPayments(8),
+    getNeedsReviewPayments(),
   ]);
   const lowStock = await getLowStock(Number(settings.lowStockThreshold ?? 5));
 
@@ -185,6 +188,42 @@ async function DashboardData({
           </ul>
         )}
       </section>
+
+      {/* Payments needing manual review — prominent */}
+      {needsReview.length > 0 && (
+        <section
+          className="rounded-xl border border-amber-500/60 bg-amber-500/5 p-4"
+          aria-label="پرداخت‌های نیازمند بررسی دستی"
+        >
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-amber-400">
+              <AlertTriangle size={16} aria-hidden />
+              پرداخت‌های نیازمند بررسی دستی ({toFa(needsReview.length)})
+            </h2>
+          </div>
+          <ul className="space-y-2">
+            {needsReview.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-elevated/40 px-3 py-2 text-sm"
+              >
+                <Link href={`/admin/orders/${p.orderId}`} dir="ltr" className="text-gold hover:underline">
+                  {p.order.orderNumber}
+                </Link>
+                <span className="text-muted">مبلغ: {formatPrice(p.amount)}</span>
+                <span dir="ltr" className="text-xs text-amber-400">ref: {p.refId ?? "—"}</span>
+                <span className="text-xs text-muted">{formatJalali(p.createdAt)}</span>
+                <Link
+                  href={`/admin/orders/${p.orderId}`}
+                  className="rounded-lg border border-gold px-3 py-1 text-xs text-gold hover:bg-gold/10"
+                >
+                  بررسی و ثبت بازگشت وجه
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Latest orders */}
       <LatestOrders limit={8} />

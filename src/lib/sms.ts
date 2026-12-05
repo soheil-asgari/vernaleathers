@@ -98,7 +98,8 @@ type SmsLogEvent =
   | "ORDER_PREPARING"
   | "SHIPPED_TEHRAN"
   | "SHIPPED_POST"
-  | "STATUS_OTHER";
+  | "STATUS_OTHER"
+  | "PAYMENT_REVIEW";
 
 /**
  * Send a template SMS and persist the outcome to SmsLog. Never throws —

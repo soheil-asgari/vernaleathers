@@ -9,6 +9,7 @@ import { ORDER_STATUS_LABELS } from "@/lib/orderStatus";
 import { getSettings } from "@/lib/settings";
 import { OrderStatus } from "@/lib/constants";
 import { OrderControls } from "./OrderControls";
+import { ReviewRefundButton } from "./ReviewRefundButton";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -39,6 +40,7 @@ export default async function AdminOrderDetailPage({ params }: Props) {
 
   const address = safeParse(order.addressJson);
   const paidPayment = order.payments.find((p) => p.status === "SUCCESS");
+  const reviewPayments = order.payments.filter((p) => p.status === "NEEDS_REVIEW");
 
   return (
     <div className="space-y-6">
@@ -144,6 +146,15 @@ export default async function AdminOrderDetailPage({ params }: Props) {
 
           <section className="rounded-xl border border-elevated bg-surface p-4" aria-label="پرداخت">
             <h2 className="mb-3 text-sm font-bold text-foreground">پرداخت</h2>
+            {reviewPayments.length > 0 && (
+              <div
+                className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs text-amber-400"
+                role="status"
+              >
+                <span className="font-bold">نیازمند بررسی دستی</span>
+                <span dir="ltr">ref: {reviewPayments[0].refId ?? "—"}</span>
+              </div>
+            )}
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted">درگاه</dt>
@@ -157,7 +168,9 @@ export default async function AdminOrderDetailPage({ params }: Props) {
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted">شماره پیگیری (ref_id)</dt>
-                <dd dir="ltr" className="text-foreground">{paidPayment?.refId ?? "—"}</dd>
+                <dd dir="ltr" className="text-foreground">
+                  {paidPayment?.refId ?? reviewPayments[0]?.refId ?? order.gatewayRefId ?? "—"}
+                </dd>
               </div>
               {paidPayment?.cardPan && (
                 <div className="flex justify-between">
@@ -167,6 +180,17 @@ export default async function AdminOrderDetailPage({ params }: Props) {
               )}
             </dl>
           </section>
+          {reviewPayments.length > 0 && (
+            <section className="rounded-xl border border-amber-500/60 bg-amber-500/5 p-4" aria-label="بررسی پرداخت">
+              <h2 className="mb-3 text-sm font-bold text-amber-400">پرداخت نیازمند بررسی دستی</h2>
+              <p className="text-xs text-muted">
+                وجه از درگاه دریافت شده اما سفارش قابل تأیید خودکار نبود. پس از بازگشت وجه از پنل بانکی، آن را ثبت کنید.
+              </p>
+              <div className="mt-3">
+                <ReviewRefundButton orderId={order.id} />
+              </div>
+            </section>
+          )}
         </div>
       </div>
 

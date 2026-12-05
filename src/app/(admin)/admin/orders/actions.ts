@@ -190,6 +190,55 @@ export async function updateOrderStatusAction(
   return { ok: true };
 }
 
+/**
+ * Record that the refund for a NEEDS_REVIEW payment has been handled manually.
+ * Marks the payment RESOLVED, writes an OrderEvent and an AuditLog entry.
+ */
+export async function markReviewRefundHandledAction(orderId: string, note?: string): Promise<StatusResult> {
+  let admin;
+  try {
+    admin = await requireAdmin();
+  } catch {
+    return { ok: false, error: "دسترسی ندارید." };
+  }
+
+  const payments = await prisma.payment.findMany({
+    where: { orderId, status: "NEEDS_REVIEW" },
+    orderBy: { createdAt: "desc" },
+  });
+  if (payments.length === 0) {
+    return { ok: false, error: "پرداختِ در انتظار بررسی برای این سفارش یافت نشد." };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    for (const p of payments) {
+      await tx.payment.update({
+        where: { id: p.id },
+        data: { status: "RESOLVED", rawResponse: JSON.stringify({ resolvedBy: admin.id, resolvedAt: new Date().toISOString() }) },
+      });
+    }
+    await tx.orderEvent.create({
+      data: {
+        orderId,
+        adminId: admin.id,
+        type: "NOTE",
+        note: `بازگشت وجه پرداختِ نیازمند بررسی انجام شد. کد پیگیری درگاه: ${payments[0].refId ?? "—"}${note ? ` — ${note.trim()}` : ""}`,
+      },
+    });
+  });
+
+  await audit(admin.id, "UPDATE", "Payment.NEEDS_REVIEW", orderId, {
+    action: "refund_handled",
+    refIds: payments.map((p) => p.refId),
+    note: note?.trim() || null,
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${orderId}`);
+  return { ok: true };
+}
+
 /** Save or update the postal tracking code for an order. Audited. */
 export async function setTrackingCodeAction(orderId: string, trackingCode: string): Promise<StatusResult> {
   let admin;

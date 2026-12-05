@@ -33,6 +33,8 @@ export const PaymentStatus = {
   FAILED: "FAILED",
   /** Gateway accepted the payment but the order was not claimable (CANCELLED / already processed): manual review required. */
   NEEDS_REVIEW: "NEEDS_REVIEW",
+  /** NEEDS_REVIEW payment manually resolved by an admin (e.g. refund handled). */
+  RESOLVED: "RESOLVED",
 } as const;
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 

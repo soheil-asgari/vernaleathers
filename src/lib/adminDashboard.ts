@@ -2,6 +2,23 @@ import { prisma } from "./prisma";
 import { OrderStatus, PaymentStatus } from "./constants";
 import { formatJalali } from "./jalali";
 
+/** Payments flagged for manual review (order not claimable at callback time). */
+export async function getNeedsReviewPayments(take = 20) {
+  return prisma.payment.findMany({
+    where: { status: PaymentStatus.NEEDS_REVIEW },
+    orderBy: { createdAt: "desc" },
+    take,
+    select: {
+      id: true,
+      orderId: true,
+      amount: true,
+      refId: true,
+      createdAt: true,
+      order: { select: { orderNumber: true } },
+    },
+  });
+}
+
 export type PeriodKey = "today" | "7d" | "30d" | "custom";
 
 export interface PeriodRange {
