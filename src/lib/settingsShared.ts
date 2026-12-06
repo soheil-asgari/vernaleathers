@@ -32,6 +32,14 @@ export interface StoreSettings {
   storeAddress: string;
   /** Ordered gallery images as JSON: GalleryImage[] (max 6). */
   galleryImages: string;
+  /** Home page "داستان ورنا" (brand story) section content. */
+  brandStoryLabel: string;
+  brandStoryHeading: string;
+  brandStoryParagraph1: string;
+  brandStoryParagraph2: string;
+  brandStoryQuote: string;
+  /** Brand story image URL (/uploads/...); empty = CSS placeholder shown. */
+  brandStoryImage: string;
 }
 
 export interface GalleryImage {

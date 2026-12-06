@@ -5,6 +5,7 @@ import { updateSettingsAction } from "@/app/(admin)/admin/settings/actions";
 import { toast } from "@/components/ui/Toast";
 import { formatPrice } from "@/lib/formatPrice";
 import { GalleryManager } from "@/components/admin/GalleryManager";
+import { BrandStoryImageManager } from "@/components/admin/BrandStoryImageManager";
 import { parseGalleryImages } from "@/lib/settingsShared";
 
 export interface SettingsFormValues {
@@ -28,6 +29,12 @@ export interface SettingsFormValues {
   instagramUrl: string;
   storeAddress: string;
   galleryImages: string;
+  brandStoryLabel: string;
+  brandStoryHeading: string;
+  brandStoryParagraph1: string;
+  brandStoryParagraph2: string;
+  brandStoryQuote: string;
+  brandStoryImage: string;
   zarinpalStatus: string;
 }
 
@@ -62,6 +69,11 @@ export function SettingsForm({ settings }: { settings: SettingsFormValues }) {
       showGallery: formData.get("showGallery") === "on" ? "true" : "false",
       instagramUrl: String(formData.get("instagramUrl") ?? "").trim(),
       storeAddress: String(formData.get("storeAddress") ?? "").trim(),
+      brandStoryLabel: String(formData.get("brandStoryLabel") ?? "").trim(),
+      brandStoryHeading: String(formData.get("brandStoryHeading") ?? "").trim(),
+      brandStoryParagraph1: String(formData.get("brandStoryParagraph1") ?? "").trim(),
+      brandStoryParagraph2: String(formData.get("brandStoryParagraph2") ?? "").trim(),
+      brandStoryQuote: String(formData.get("brandStoryQuote") ?? "").trim(),
     };
     if (!values.storeName) return setError("نام فروشگاه را وارد کنید.");
     if (!values.supportPhone) return setError("شماره پشتیبانی را وارد کنید.");
@@ -194,6 +206,30 @@ export function SettingsForm({ settings }: { settings: SettingsFormValues }) {
         <div>
           <label className={label}>گالری «ورنا در قاب»</label>
           <GalleryManager initialImages={parseGalleryImages(settings.galleryImages)} />
+        </div>
+        <div className="space-y-4 rounded-lg border border-elevated p-4">
+          <p className="text-sm font-bold text-foreground">بخش «داستان ورنا»</p>
+          <BrandStoryImageManager initialUrl={settings.brandStoryImage} />
+          <div>
+            <label htmlFor="brandStoryLabel" className={label}>برچسب کوچک</label>
+            <input id="brandStoryLabel" name="brandStoryLabel" defaultValue={settings.brandStoryLabel} className={field} />
+          </div>
+          <div>
+            <label htmlFor="brandStoryHeading" className={label}>تیتر بخش</label>
+            <input id="brandStoryHeading" name="brandStoryHeading" defaultValue={settings.brandStoryHeading} className={field} />
+          </div>
+          <div>
+            <label htmlFor="brandStoryParagraph1" className={label}>پاراگراف اول</label>
+            <textarea id="brandStoryParagraph1" name="brandStoryParagraph1" defaultValue={settings.brandStoryParagraph1} rows={3} className="w-full rounded-lg border border-elevated bg-elevated/60 p-3 text-sm text-foreground focus:border-gold focus:outline-none" />
+          </div>
+          <div>
+            <label htmlFor="brandStoryParagraph2" className={label}>پاراگراف دوم</label>
+            <textarea id="brandStoryParagraph2" name="brandStoryParagraph2" defaultValue={settings.brandStoryParagraph2} rows={3} className="w-full rounded-lg border border-elevated bg-elevated/60 p-3 text-sm text-foreground focus:border-gold focus:outline-none" />
+          </div>
+          <div>
+            <label htmlFor="brandStoryQuote" className={label}>نقل‌قول</label>
+            <input id="brandStoryQuote" name="brandStoryQuote" defaultValue={settings.brandStoryQuote} className={field} />
+          </div>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {checkbox("showFeatured", "نمایش بخش «منتخب فروشگاه»", settings.showFeatured)}

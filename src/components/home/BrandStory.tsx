@@ -1,35 +1,33 @@
 import { ProductImage } from "@/components/ui/ProductImage";
+import { getSettings } from "@/lib/settings";
 import { Reveal } from "./Reveal";
 
-export function BrandStory() {
+/**
+ * Home page "داستان ورنا" (brand story) section. All copy and the image are
+ * editable from admin settings; the CSS placeholder shows only when no image
+ * is uploaded (ProductImage renders it for a null src).
+ */
+export async function BrandStory() {
+  const s = await getSettings();
+  const image = s.brandStoryImage || null;
   return (
     <section className="container-site grid items-center gap-10 py-20 md:grid-cols-2 md:py-28">
       <Reveal>
         <div>
-          <p className="text-sm tracking-widest text-gold">داستان ورنا</p>
+          <p className="text-sm tracking-widest text-gold">{s.brandStoryLabel}</p>
           <h2 className="mt-2 font-display text-3xl font-bold leading-snug text-foreground md:text-4xl">
-            از یک کارگاه کوچک، تا خانه‌ی چرم ایران
+            {s.brandStoryHeading}
           </h2>
           <div className="mt-6 space-y-4 leading-8 text-muted">
-            <p>
-              ورنا با یک باور ساده شروع شد: کیف خوب، خریدِ یک‌بار برای سال‌هاست.
-              ما در کارگاه خودمان، چرم طبیعی را انتخاب می‌کنیم، برش می‌دهیم و
-              با دوخت دست به زندگی می‌آوریم.
-            </p>
-            <p>
-              هر کیف پیش از ارسال، چند مرحله کنترل کیفیت را می‌گذراند؛ از
-              یکدست‌بودن رنگ چرم تا روانی زیپ و استحکام بندها. نتیجه، قطعه‌ای
-              است که می‌توانید با اطمینان سال‌ها همراه داشته باشید.
-            </p>
+            <p>{s.brandStoryParagraph1}</p>
+            <p>{s.brandStoryParagraph2}</p>
           </div>
-          <p className="mt-8 font-display text-lg text-gold-light">
-            «چرم، کهنه نمی‌شود؛ پخته می‌شود.»
-          </p>
+          <p className="mt-8 font-display text-lg text-gold-light">{s.brandStoryQuote}</p>
         </div>
       </Reveal>
       <Reveal delay={0.15}>
         <ProductImage
-          src={null}
+          src={image}
           alt="کارگاه چرم ورنا"
           width={800}
           height={800}
