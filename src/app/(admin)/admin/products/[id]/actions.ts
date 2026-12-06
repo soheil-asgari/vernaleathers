@@ -5,6 +5,7 @@ import { revalidateStorefrontForProductChange } from "@/lib/revalidate";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, audit } from "@/lib/admin";
 import { getStorage, validateImageFile } from "@/lib/storage";
+import { removeProductImageBackground, isValidBgColor } from "@/lib/bgRemove";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { Gender } from "@/lib/constants";
 import { slugify } from "@/lib/text";
@@ -264,4 +265,67 @@ export async function uploadProductImagesAction(formData: FormData): Promise<Upl
     urls.push(await storage.save(buffer, file.name, file.type));
   }
   return { ok: true, urls };
+}
+
+export interface SaveProcessedImageResult {
+  ok: boolean;
+  error?: string;
+  url?: string;
+}
+
+export interface PreviewBgRemovalResult {
+  ok: boolean;
+  error?: string;
+  /** Processed WebP as a data URL for the before/after preview. */
+  dataUrl?: string;
+}
+
+/**
+ * Run the background-removal pipeline for ONE image and return the result as
+ * a data URL for the admin preview. Images are queued server-side with
+ * concurrency 1. Nothing is persisted here — the admin either saves the
+ * processed image or the original afterwards.
+ */
+export async function previewBgRemovalAction(formData: FormData): Promise<PreviewBgRemovalResult> {
+  try {
+    await requireAdmin();
+  } catch {
+    return { ok: false, error: "دسترسی ندارید." };
+  }
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "فایلی ارسال نشده است." };
+  const vErr = validateImageFile(file.name, file.type, file.size);
+  if (vErr) return { ok: false, error: vErr };
+  const colorRaw = formData.get("bgColor");
+  if (!isValidBgColor(colorRaw)) return { ok: false, error: "رنگ پس‌زمینه نامعتبر است." };
+  try {
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const processed = await removeProductImageBackground(buffer, colorRaw);
+    return { ok: true, dataUrl: `data:image/webp;base64,${processed.toString("base64")}` };
+  } catch (e) {
+    console.error("bg-removal failed:", e);
+    return { ok: false, error: "حذف پس‌زمینه ناموفق بود. دوباره تلاش کنید." };
+  }
+}
+
+/**
+ * Persist a single already-processed image (background-removed WebP produced
+ * in the browser preview, or the untouched original when the admin chose
+ * "use original"). Only product-image uploads go through this path.
+ */
+export async function saveProcessedImageAction(
+  formData: FormData
+): Promise<SaveProcessedImageResult> {
+  try {
+    await requireAdmin();
+  } catch {
+    return { ok: false, error: "دسترسی ندارید." };
+  }
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "فایلی ارسال نشده است." };
+  const vErr = validateImageFile(file.name, file.type || "image/webp", file.size);
+  if (vErr) return { ok: false, error: vErr };
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const url = await getStorage().save(buffer, file.name, file.type || "image/webp");
+  return { ok: true, url };
 }

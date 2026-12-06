@@ -13,7 +13,14 @@ import { MoneyInput } from "@/components/ui/MoneyInput";
 import { slugifyFa } from "@/lib/textClient";
 import { toFa } from "@/lib/toFa";
 import { alert } from "@/components/ui/Alert";
-import { saveProductAction, uploadProductImagesAction, deleteProductImageByUrlAction, type ProductEditorData } from "./actions";
+import {
+  saveProductAction,
+  uploadProductImagesAction,
+  deleteProductImageByUrlAction,
+  previewBgRemovalAction,
+  saveProcessedImageAction,
+  type ProductEditorData,
+} from "./actions";
 
 interface Props {
   initial: ProductEditorData;
@@ -28,6 +35,16 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
   const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState<ProductEditorData>(initial);
   const [dragOver, setDragOver] = useState(false);
+  // Optional background removal: checkbox + color choice + before/after preview.
+  const [removeBg, setRemoveBg] = useState(false);
+  const [bgColor, setBgColor] = useState<"white" | "gray" | "black">("white");
+  const [bgProcessing, setBgProcessing] = useState(false);
+  const [bgQueueLen, setBgQueueLen] = useState(0);
+  const [bgPreview, setBgPreview] = useState<{
+    fileName: string;
+    originalUrl: string;
+    processedUrl: string;
+  } | null>(null);
 
   const set = <K extends keyof ProductEditorData>(key: K, v: ProductEditorData[K]) =>
     setForm((f) => ({ ...f, [key]: v }));
@@ -53,6 +70,23 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
     });
   };
 
+  /** Save a processed/original image picked in the preview and add it to the product. */
+  const commitPreview = async (useProcessed: boolean) => {
+    if (!bgPreview) return;
+    const { fileName, processedUrl, originalUrl } = bgPreview;
+    const dataUrl = useProcessed ? processedUrl : originalUrl;
+    const blob = await (await fetch(dataUrl)).blob();
+    const fd = new FormData();
+    fd.append("file", blob, fileName);
+    const res = await saveProcessedImageAction(fd);
+    if (!res.ok || !res.url) {
+      await alert.error("ذخیره تصویر ناموفق بود.", res.error ?? "خطایی رخ داد.");
+    } else {
+      setForm((f) => ({ ...f, images: [...f.images, { url: res.url!, alt: f.name }] }));
+    }
+    setBgPreview(null);
+  };
+
   const uploadFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setUploading(true);
@@ -69,6 +103,42 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
       images: [...f.images, ...res.urls!.map((url) => ({ url, alt: f.name }))],
     }));
     await alert.success("تصاویر آپلود شد.", `${res.urls.length} تصویر با موفقیت بارگذاری شد.`);
+  };
+
+  /** Client-side serial queue (concurrency 1) for background-removal requests. */
+  const bgQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const queueBgRemoval = (file: File) => {
+    setBgQueueLen((n) => n + 1);
+    bgQueueRef.current = bgQueueRef.current
+      .then(async () => {
+        setBgProcessing(true);
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("bgColor", bgColor);
+        const res = await previewBgRemovalAction(fd);
+        setBgProcessing(false);
+        setBgQueueLen((n) => n - 1);
+        if (!res.ok || !res.dataUrl) {
+          await alert.error("حذف پس‌زمینه ناموفق بود.", res.error ?? "خطایی رخ داد. دوباره تلاش کنید.");
+          return;
+        }
+        const originalUrl = URL.createObjectURL(file);
+        setBgPreview({ fileName: file.name, originalUrl, processedUrl: res.dataUrl });
+      })
+      .catch(() => {
+        setBgProcessing(false);
+        setBgQueueLen((n) => n - 1);
+      });
+  };
+
+  /** Files go either to the plain upload or to the background-removal queue. */
+  const handleFiles = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    if (removeBg) {
+      Array.from(files).forEach((f) => queueBgRemoval(f));
+    } else {
+      void uploadFiles(files);
+    }
   };
 
   const moveImage = (idx: number, dir: -1 | 1) => {
@@ -135,7 +205,7 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
               onDrop={(e) => {
                 e.preventDefault();
                 setDragOver(false);
-                uploadFiles(e.dataTransfer.files);
+                handleFiles(e.dataTransfer.files);
               }}
               className={`rounded-lg border-2 border-dashed p-6 text-center text-sm ${dragOver ? "border-gold text-gold" : "border-elevated text-muted"}`}
               role="region"
@@ -144,10 +214,65 @@ export function ProductEditor({ initial, categories, isNew }: Props) {
               تصاویر را اینجا بکشید یا
               <label className="mx-1 cursor-pointer text-gold underline">
                 انتخاب کنید
-                <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => uploadFiles(e.target.files)} aria-label="انتخاب فایل تصویر" />
+                <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleFiles(e.target.files)} aria-label="انتخاب فایل تصویر" />
               </label>
               {uploading && <span className="mr-2"><Spinner label="آپلود…" /></span>}
+              {(bgProcessing || bgQueueLen > 0) && (
+                <span className="mr-2"><Spinner label={bgQueueLen > 1 ? `در حال پردازش… (${toFa(bgQueueLen - 1)} تصویر در صف)` : "در حال حذف پس‌زمینه…"} /></span>
+              )}
             </div>
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <label className="flex items-center gap-2 text-foreground">
+                <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} className="accent-[#C9A24B]" />
+                حذف پس‌زمینه
+              </label>
+              {removeBg && (
+                <label className="flex items-center gap-2 text-muted">
+                  رنگ پس‌زمینه:
+                  <select
+                    value={bgColor}
+                    onChange={(e) => setBgColor(e.target.value as typeof bgColor)}
+                    className="h-9 rounded border border-elevated bg-background px-2 text-sm text-foreground focus:border-gold focus:outline-none"
+                    aria-label="انتخاب رنگ پس‌زمینه"
+                  >
+                    <option value="white">سفید</option>
+                    <option value="gray">خاکستری روشن</option>
+                    <option value="black">مشکی نرم</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            {bgPreview && (
+              <div className="space-y-3 rounded-lg border border-gold/30 bg-elevated p-4" aria-label="پیش‌نمایش حذف پس‌زمینه">
+                <div className="grid grid-cols-2 gap-4 sm:max-w-md">
+                  <figure className="space-y-1 text-center">
+                    <div className="relative aspect-square overflow-hidden rounded-lg border border-elevated">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={bgPreview.originalUrl} alt="تصویر اصلی" className="h-full w-full object-contain" />
+                    </div>
+                    <figcaption className="text-xs text-muted">اصلی</figcaption>
+                  </figure>
+                  <figure className="space-y-1 text-center">
+                    <div className="relative aspect-square overflow-hidden rounded-lg border border-gold/40">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={bgPreview.processedUrl} alt="تصویر بدون پس‌زمینه" className="h-full w-full object-contain" />
+                    </div>
+                    <figcaption className="text-xs text-muted">بدون پس‌زمینه</figcaption>
+                  </figure>
+                </div>
+                <div className="flex gap-3">
+                  <Button type="button" onClick={() => void commitPreview(true)} disabled={bgProcessing}>
+                    استفاده از تصویر پردازش‌شده
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => void commitPreview(false)} disabled={bgProcessing}>
+                    استفاده از تصویر اصلی
+                  </Button>
+                  <button type="button" onClick={() => setBgPreview(null)} className="text-sm text-muted hover:text-foreground" aria-label="بستن پیش‌نمایش">
+                    انصراف
+                  </button>
+                </div>
+              </div>
+            )}
             <ul className="space-y-2" aria-label="فهرست تصاویر">
               {form.images.map((img, i) => (
                 <li
