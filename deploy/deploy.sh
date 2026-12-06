@@ -49,6 +49,9 @@ NEW=$RELEASES/$STAMP-$COMMIT
 mkdir -p "$NEW"
 
 echo "==> 2/8 npm ci"
+# Skip onnxruntime-node's CUDA download (404s on GitHub and fails npm ci);
+# the CPU runtime is bundled and works without it. Also set in .npmrc.
+export ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 # dev deps are required for the build (typescript, tailwind, prisma);
 # --include=dev is valid syntax and guards against NODE_ENV=production
 # leaking in from the sourced .env (the old --omit=dev=false was invalid
