@@ -66,7 +66,11 @@ export async function resetAdminPasswordAction(
 
   await prisma.user.update({
     where: { id: userId },
-    data: { passwordHash: await bcrypt.hash(newPassword, 10), mustChangePassword: true },
+    data: {
+      passwordHash: await bcrypt.hash(newPassword, 10),
+      mustChangePassword: true,
+      sessionVersion: { increment: 1 }, // invalidate all sessions of the target admin
+    },
   });
   await audit(admin.id, "PASSWORD_RESET", "User(Admin)", userId, { name: target.name });
 

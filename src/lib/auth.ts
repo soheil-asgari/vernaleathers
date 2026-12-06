@@ -39,21 +39,26 @@ function hashOtp(phone: string, code: string): string {
   return createHash("sha256").update(`${phone}:${code}:${SESSION_SECRET}`).digest("hex");
 }
 
-function signSession(userId: string): string {
-  const payload = `${userId}.${Date.now()}`;
+function signSession(userId: string, sessionVersion: number): string {
+  const payload = `${userId}.${sessionVersion}.${Date.now()}`;
   const sig = createHmac("sha256", SESSION_SECRET).update(payload).digest("hex");
   return `${payload}.${sig}`;
 }
 
-function verifySessionToken(token: string): string | null {
+// Returns userId + the sessionVersion embedded in the token signature.
+function verifySessionToken(token: string): { userId: string; sessionVersion: number } | null {
   const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const [userId, ts, sig] = parts;
-  const expected = createHmac("sha256", SESSION_SECRET).update(`${userId}.${ts}`).digest("hex");
+  if (parts.length !== 4) return null;
+  const [userId, version, ts, sig] = parts;
+  const parsedVersion = Number(version);
+  if (!Number.isInteger(parsedVersion) || parsedVersion < 0) return null;
+  const expected = createHmac("sha256", SESSION_SECRET)
+    .update(`${userId}.${version}.${ts}`)
+    .digest("hex");
   if (!safeEqual(sig, expected)) return null;
   const age = Date.now() - Number(ts);
   if (Number.isNaN(age) || age > SESSION_TTL_DAYS * 24 * 3600 * 1000) return null;
-  return userId;
+  return { userId, sessionVersion: parsedVersion };
 }
 
 /**
@@ -150,20 +155,41 @@ export async function verifyOtp(
   return { ok: true, userId: user.id, isNew };
 }
 
-/** Create a signed session token for a user. */
-export function createSessionToken(userId: string): string {
-  return signSession(userId);
+/** Create a signed session token for a user (binds the current sessionVersion). */
+export async function createSessionToken(userId: string): Promise<string> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { sessionVersion: true },
+  });
+  return signSession(userId, user?.sessionVersion ?? 0);
 }
 
 /** Resolve the signed-in user id from a session cookie value, or null. */
-export function getUserIdFromSession(token: string | undefined): string | null {
+export async function getUserIdFromSession(token: string | undefined): Promise<string | null> {
   if (!token) return null;
-  return verifySessionToken(token);
+  const parsed = verifySessionToken(token);
+  if (!parsed) return null;
+  // Reject sessions whose version no longer matches (password change, reset,
+  // sign-out-everywhere bumps sessionVersion).
+  const user = await prisma.user.findUnique({
+    where: { id: parsed.userId },
+    select: { sessionVersion: true },
+  });
+  if (!user || user.sessionVersion !== parsed.sessionVersion) return null;
+  return parsed.userId;
 }
 
 /** Fetch the signed-in user (or null) from the session cookie value. */
 export async function getUserFromSession(token: string | undefined) {
-  const userId = getUserIdFromSession(token);
+  const userId = await getUserIdFromSession(token);
   if (!userId) return null;
   return prisma.user.findUnique({ where: { id: userId } });
+}
+
+/** Invalidate every existing session of a user (call after password change/reset/sign-out-everywhere). */
+export async function bumpSessionVersion(userId: string): Promise<void> {
+  await prisma.user.update({
+    where: { id: userId },
+    data: { sessionVersion: { increment: 1 } },
+  });
 }

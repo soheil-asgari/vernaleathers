@@ -19,6 +19,7 @@ model User {
   passwordHash       String?
   role               String   @default("CUSTOMER") // Role
   mustChangePassword Boolean  @default(false) // force initial admin password change
+  sessionVersion     Int      @default(0) // bumped to invalidate all signed sessions
   createdAt          DateTime @default(now())
 
   addresses  Address[]

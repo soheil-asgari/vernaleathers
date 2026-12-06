@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { SESSION_COOKIE } from "@/lib/auth";
-import { requestOtp, verifyOtp, createSessionToken } from "@/lib/auth";
+import { requestOtp, verifyOtp, createSessionToken, bumpSessionVersion } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
 import { normalizePhone, phoneSchema, otpSchema, passwordLoginSchema, registerPasswordSchema } from "@/lib/validation";
 import { mergeGuestCart } from "@/lib/cart";
@@ -93,6 +93,11 @@ export async function passwordRegisterAction(formData: FormData): Promise<{ ok: 
 }
 
 export async function signOutAction() {
+  const user = await getCurrentUser();
+  if (user) {
+    // Sign-out-everywhere: bump the version so every device's session dies.
+    await bumpSessionVersion(user.id);
+  }
   const store = await cookies();
   store.delete(SESSION_COOKIE);
   redirect("/");
@@ -100,7 +105,7 @@ export async function signOutAction() {
 
 async function signIn(userId: string, phone: string) {
   const store = await cookies();
-  store.set(SESSION_COOKIE, createSessionToken(userId), {
+  store.set(SESSION_COOKIE, await createSessionToken(userId), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -129,7 +134,13 @@ export async function changePasswordAction(formData: FormData): Promise<{ ok: bo
   }
   await prisma.user.update({
     where: { id: dbUser.id },
-    data: { passwordHash: await bcrypt.hash(next, 10), mustChangePassword: false },
+    data: {
+      passwordHash: await bcrypt.hash(next, 10),
+      mustChangePassword: false,
+      sessionVersion: { increment: 1 }, // invalidate sessions on other devices
+    },
   });
+  // Re-issue this device's session with the new version.
+  await signIn(dbUser.id, dbUser.phone);
   return { ok: true };
 }
