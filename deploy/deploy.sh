@@ -69,6 +69,15 @@ npx prisma migrate deploy || fail "prisma migrate deploy failed — deploy abort
 echo "==> 6/8 next build"
 npm run build  # "prisma generate && next build"
 
+# @imgly/background-removal-node is resolved at RUNTIME from
+# <standalone>/node_modules (bg-removal forks a child process that loads it
+# from an absolute path under process.cwd()). Next's file tracing does not
+# copy it into the standalone output (it is only required via a runtime env
+# path), so copy it explicitly. Its own sharp/onnxruntime native deps live
+# nested inside the package, so the whole package directory is needed.
+mkdir -p "$NEW/server/node_modules/@imgly"
+cp -r "$REPO/node_modules/@imgly/background-removal-node" "$NEW/server/node_modules/@imgly/"
+
 echo "==> 7/8 assemble release $NEW"
 cp -r "$REPO/.next/standalone" "$NEW/server"
 mkdir -p "$NEW/server/.next"

@@ -1,8 +1,7 @@
 import "server-only";
 
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
-import { constants as fsConstants } from "node:fs";
+import { constants as fsConstants, existsSync } from "node:fs";
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -98,8 +97,23 @@ const [, , inputPath, outputPath] = process.argv;
 
 /** Resolve the imgly package entry from the main process's module tree. */
 function resolveImglyEntry(): string {
-  const req = createRequire(import.meta.url);
-  return req.resolve("@imgly/background-removal-node");
+  // createRequire(import.meta.url) cannot be used here: webpack rewrites
+  // `import.meta.url` (and any createRequire string) inside Next's server
+  // bundle, producing a path that does not exist. Instead resolve against
+  // process.cwd(), which is the repo root in dev and the standalone dir
+  // (…/current/server) in production — node_modules sits directly there in
+  // both (Next traces serverExternalPackages into standalone/node_modules).
+  const candidates = [
+    path.join(process.cwd(), "node_modules", "@imgly", "background-removal-node", "dist", "index.cjs"),
+    path.join(process.cwd(), "node_modules", "@imgly", "background-removal-node"),
+  ];
+  const entry = candidates.find((c) => existsSync(c));
+  if (!entry) {
+    throw new Error(
+      `حذف پس‌زمینه در دسترس نیست: @imgly/background-removal-node در ${process.cwd()}/node_modules پیدا نشد.`
+    );
+  }
+  return entry;
 }
 
 async function fileExists(p: string): Promise<boolean> {
@@ -124,6 +138,8 @@ function runInferenceChild(imglyEntry: string, scriptPath: string, inputPath: st
     });
 
     let stderr = "";
+    // full stderr is always logged to the server log (never shown in the UI);
+    // only the first line goes into the Persian error detail
     let settled = false;
     let timedOut = false;
 
@@ -153,12 +169,14 @@ function runInferenceChild(imglyEntry: string, scriptPath: string, inputPath: st
     child.on("close", (code) => {
       finish(() => {
         if (timedOut) {
+          console.error("[bg-remove] child timed out; full stderr:\n" + stderr);
           reject(new Error("حذف پس‌زمینه بیش از حد طول کشید (۹۰ ثانیه) و متوقف شد. دوباره تلاش کنید."));
         } else if (code === 0) {
           resolve();
         } else {
-          const detail = stderr.trim().split("\n").slice(-3).join(" | ").slice(0, 500);
-          reject(new Error(`حذف پس‌زمینه ناموفق بود (کد خروج ${code}).${detail ? ` جزئیات: ${detail}` : ""}`));
+          console.error(`[bg-remove] child exited with code ${code}; full stderr:\n${stderr || "(empty)"}`);
+          const first = stderr.trim().split("\n")[0] ?? "";
+          reject(new Error(`حذف پس‌زمینه ناموفق بود (کد خروج ${code}).${first ? ` جزئیات: ${first.slice(0, 300)}` : ""}`));
         }
       });
     });

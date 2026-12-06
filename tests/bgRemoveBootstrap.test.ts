@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import path from "node:path";
 import { spawn } from "node:child_process";
 import { isValidBgColor } from "@/lib/bgRemove";
 
@@ -106,5 +107,18 @@ describe("bgRemove bootstrap child-process mechanism", () => {
     await expect(runBootstrap(BOOTSTRAP, STUB_FAIL, "fake-png")).rejects.toThrow(
       /exit 1[\s\S]*model exploded/
     );
+  });
+
+  it("imgly entry resolves from process.cwd() (fails when @imgly is missing)", () => {
+    // Mirrors resolveImglyEntry() in src/lib/bgRemove.ts: the child entry must
+    // be found via an absolute path under process.cwd()/node_modules, since
+    // createRequire(import.meta.url) is unusable inside webpack-bundled code.
+    const candidates = [
+      path.join(process.cwd(), "node_modules", "@imgly", "background-removal-node", "dist", "index.cjs"),
+      path.join(process.cwd(), "node_modules", "@imgly", "background-removal-node"),
+    ];
+    const entry = candidates.find((c) => existsSync(c));
+    expect(entry, "imgly entry not resolvable from cwd").toBeTruthy();
+    expect(entry).toMatch(/background-removal-node/);
   });
 });
