@@ -3,9 +3,12 @@
 # verna deploy script — run ON THE SERVER as root or deploy.
 # Usage: sudo /var/www/verna/deploy.sh
 #
-# Flow: git pull --ff-only → npm ci → prisma generate → next build →
+# Flow: git pull --ff-only → npm ci → prisma generate →
+#       db backup (pg_dump) → prisma migrate deploy → next build →
 #       assemble standalone release → switch "current" symlink →
 #       restart service → health check → automatic rollback on failure.
+# Backup or migration failure aborts the deploy; the running release is untouched.
+# NEVER use `prisma migrate dev`, `db push`, or any reset against production.
 set -euo pipefail
 
 BASE=/var/www/verna
@@ -33,7 +36,7 @@ case "$APP_URL$NEXT_PUBLIC_SITE_URL" in
   *localhost*|*127.0.0.1*) fail "APP_URL / NEXT_PUBLIC_SITE_URL point at localhost — fix .env" ;;
 esac
 
-echo "==> 1/7 git pull --ff-only"
+echo "==> 1/8 git pull --ff-only"
 cd "$REPO"
 [ -n "$(git status --porcelain)" ] && fail "repo tree is dirty — resolve manually, no auto-stash"
 if ! git pull --ff-only; then
@@ -45,20 +48,28 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 NEW=$RELEASES/$STAMP-$COMMIT
 mkdir -p "$NEW"
 
-echo "==> 2/7 npm ci"
+echo "==> 2/8 npm ci"
 # dev deps are required for the build (typescript, tailwind, prisma);
 # --include=dev is valid syntax and guards against NODE_ENV=production
 # leaking in from the sourced .env (the old --omit=dev=false was invalid
 # and only produced an npm warning).
 npm ci --include=dev
 
-echo "==> 3/7 prisma generate"
+echo "==> 3/8 prisma generate"
 npx prisma generate
 
-echo "==> 4/7 next build"
+echo "==> 4/8 database backup (pg_dump)"
+# Aborts the deploy if the backup fails — we never migrate without a backup.
+bash "$REPO/deploy/db-backup.sh" || fail "database backup failed — deploy aborted, current release untouched"
+
+echo "==> 5/8 prisma migrate deploy"
+# Env comes from $SHARED/.env (sourced above); values are never printed.
+npx prisma migrate deploy || fail "prisma migrate deploy failed — deploy aborted, current release untouched"
+
+echo "==> 6/8 next build"
 npm run build  # "prisma generate && next build"
 
-echo "==> 5/7 assemble release $NEW"
+echo "==> 7/8 assemble release $NEW"
 cp -r "$REPO/.next/standalone" "$NEW/server"
 mkdir -p "$NEW/server/.next"
 cp -r "$REPO/.next/static" "$NEW/server/.next/static"
@@ -69,12 +80,12 @@ ln -sfn "$SHARED/uploads" "$NEW/server/public/uploads"
 
 chown -R "$APP_USER:$APP_USER" "$NEW"
 
-echo "==> 6/7 switch current symlink + restart"
+echo "==> 8/8 switch current symlink + restart"
 PREV=$(readlink -f "$BASE/current" || true)
 ln -sfn "$NEW" "$BASE/current"
 sudo -n systemctl restart "$SERVICE" || true  # health check below decides rollback
 
-echo "==> 7/7 health check"
+echo "==> 8/8 health check (rollout)"
 HEALTH_URL="http://127.0.0.1:3000/api/health"
 OK=0
 for i in $(seq 1 30); do

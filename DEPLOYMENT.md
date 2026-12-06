@@ -155,10 +155,12 @@ sudo -u deploy PATH=/opt/node/bin:$PATH /var/www/verna/deploy.sh
 1. `git pull --ff-only` — اگر درخت ریپو dirty باشد یا merge fast-forward نباشد، **با پیام واضح متوقف می‌شود** (بدون `reset --hard` یا stash خودکار).
 2. `npm ci`
 3. `prisma generate`
-4. `next build` با `NODE_OPTIONS=--max-old-space-size=1536` و `NEXT_PUBLIC_*` از `.env`
-5. ساخت release جدید: کپی standalone + `.next/static` + `public` + symlink آپلودها
-6. تعویض symlink `current` و `systemctl restart verna`
-7. بررسی `/api/health` تا ۶۰ ثانیه → اگر OK نشود **خودکار** به release قبلی برمی‌گردد
+4. **پشتیبان دیتابیس** (`pg_dump` از طریق [`db-backup.sh`](deploy/db-backup.sh)) — اگر شکست بخورد deploy متوقف می‌شود
+5. `prisma migrate deploy` با env از `/var/www/verna/shared/.env` (سِکِرتها هرگز چاپ نمی‌شوند) — اگر شکست بخورد deploy متوقف می‌شود
+6. `next build` با `NODE_OPTIONS=--max-old-space-size=1536` و `NEXT_PUBLIC_*` از `.env`
+7. ساخت release جدید: کپی standalone + `.next/static` + `public` + symlink آپلودها
+8. تعویض symlink `current` و `systemctl restart verna`
+9. بررسی `/api/health` تا ۶۰ ثانیه → اگر OK نشود **خودکار** به release قبلی برمی‌گردد
 
 **اگر build شکست بخورد، سایتِ فعال دست‌نخورده باقی می‌ماند** (سایت قبلی روی `current` سالم است؛ فقط `EXIT=1` می‌بینید).
 
@@ -185,13 +187,11 @@ curl -s http://127.0.0.1:3000/api/health
 
 ## ۶. Migration دیتابیس
 
-**فقط از سیستم محلی**، هرگز روی سرور:
+Migrationها به‌صورت **خودکار در هر deploy** اجرا می‌شوند: بعد از `npm ci` و `prisma generate`، اسکریپت ابتدا با [`db-backup.sh`](deploy/db-backup.sh) یک `pg_dump` می‌گیرد و سپس `prisma migrate deploy` را با env از `/var/www/verna/shared/.env` اجرا می‌کند (سِکِرتها هرگز در خروجی چاپ نمی‌شوند). اگر پشتیبان‌گیری یا migration شکست بخورد، deploy با پیام واضح متوقف می‌شود و release فعال دست‌نخورده می‌ماند.
 
-```bash
-npm run db:migrate     # prisma migrate deploy
-```
+**هرگز** از `prisma migrate dev` / `db push` / `reset` روی دیتابیس production استفاده نکنید. seed و داده‌های تست را **هرگز روی سرور اجرا نکنید** (ادمین از قبل وجود دارد).
 
-از `prisma migrate dev` / `db push` / `reset` روی دیتابیس production **استفاده نکنید**. seed و داده‌های تست را **هرگز روی سرور اجرا نکنید** (ادمین از قبل وجود دارد).
+> پیش‌نیاز: `postgresql-client` روی سرور نصب باشد (`apt install -y postgresql-client`) تا `pg_dump` در دسترس باشد.
 
 ---
 
@@ -228,6 +228,7 @@ free -m
 
 | زمان | کار | اسکریپت |
 |---|---|---|
+| هر deploy | پشتیبان `pg_dump` دیتابیس → `shared/backups/db-YYYYMMDD-HHMMSS.sql.gz` (۷ نسخهٔ آخر نگه داشته می‌شود)؛ قبل از هر `prisma migrate deploy`. | [`db-backup.sh`](deploy/db-backup.sh) |
 | هر ۵ دقیقه | فراخوانی `/api/cron/release-orders` با هدر `Authorization: Bearer $CRON_SECRET` (آزادسازی موجودی سفارش‌های معلق). فقط پاسخ‌های غیر-۲۰۰ در `/var/log/verna-cron.log` ثبت می‌شوند. | [`cron-release-orders.sh`](deploy/cron-release-orders.sh) |
 | یکشنبه ۰۳:۰۰ | آرشیو `shared/uploads` → `uploads-YYYYMMDD.tar.gz` (۴ نسخهٔ آخر نگه داشته می‌شود). لاگ در `/var/log/verna-backup.log` | [`backup-uploads.sh`](deploy/backup-uploads.sh) |
 
