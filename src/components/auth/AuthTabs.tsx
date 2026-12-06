@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { resolvePostLoginRedirect } from "@/lib/redirect";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { toast } from "@/components/ui/Toast";
@@ -11,7 +12,7 @@ import { toFa } from "@/lib/toFa";
 
 type Tab = "otp" | "password";
 
-export function AuthTabs() {
+export function AuthTabs({ nextPath }: { nextPath?: string }) {
   const [tab, setTab] = useState<Tab>("otp");
   const [passwordMode, setPasswordMode] = useState<"login" | "register">("login");
 
@@ -41,12 +42,12 @@ export function AuthTabs() {
         ))}
       </div>
 
-      {tab === "otp" ? <OtpFlow /> : <PasswordFlow mode={passwordMode} onSwitch={setPasswordMode} />}
+      {tab === "otp" ? <OtpFlow nextPath={nextPath} /> : <PasswordFlow mode={passwordMode} onSwitch={setPasswordMode} nextPath={nextPath} />}
     </div>
   );
 }
 
-function OtpFlow() {
+function OtpFlow({ nextPath }: { nextPath?: string }) {
   const router = useRouter();
   const [step, setStep] = useState<"phone" | "code">("phone");
   const [phone, setPhone] = useState("");
@@ -91,7 +92,7 @@ function OtpFlow() {
       setError(res.error ?? "کد نامعتبر است");
       return;
     }
-    router.push("/account");
+    router.push(resolvePostLoginRedirect(res.role, nextPath));
     router.refresh();
   };
 
@@ -155,8 +156,9 @@ function OtpFlow() {
   );
 }
 
-function PasswordFlow({ mode, onSwitch }: { mode: "login" | "register"; onSwitch: (m: "login" | "register") => void }) {
+function PasswordFlow({ mode, onSwitch, nextPath }: { mode: "login" | "register"; onSwitch: (m: "login" | "register") => void; nextPath?: string }) {
   const router = useRouter();
+  const [role, setRole] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ identifier: "", password: "", name: "", email: "" });
@@ -177,6 +179,7 @@ function PasswordFlow({ mode, onSwitch }: { mode: "login" | "register"; onSwitch
         router.refresh();
         return;
       }
+      setRole(res.role ?? null);
     } else {
       fd.set("name", form.name);
       fd.set("email", form.email);
@@ -185,7 +188,7 @@ function PasswordFlow({ mode, onSwitch }: { mode: "login" | "register"; onSwitch
       setBusy(false);
       if (!res.ok) return setError(res.error ?? "خطا در ثبت‌نام");
     }
-    router.push("/account");
+    router.push(resolvePostLoginRedirect(role, nextPath));
     router.refresh();
   };
 

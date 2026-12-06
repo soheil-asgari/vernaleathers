@@ -30,7 +30,9 @@ export async function sendOtpAction(formData: FormData): Promise<{ ok: boolean; 
   return { ok: true };
 }
 
-export async function verifyOtpAction(formData: FormData): Promise<{ ok: boolean; error?: string }> {
+export async function verifyOtpAction(
+  formData: FormData
+): Promise<{ ok: boolean; error?: string; role?: string }> {
   const phoneParsed = phoneSchema.safeParse(String(formData.get("phone") ?? ""));
   const codeParsed = otpSchema.safeParse(String(formData.get("code") ?? ""));
   const name = String(formData.get("name") ?? "").trim();
@@ -41,12 +43,16 @@ export async function verifyOtpAction(formData: FormData): Promise<{ ok: boolean
   if (!result.ok) return { ok: false, error: result.error };
 
   await signIn(result.userId!, String(phoneParsed.data));
-  return { ok: true };
+  const user = await prisma.user.findUnique({
+    where: { id: result.userId! },
+    select: { role: true },
+  });
+  return { ok: true, role: user?.role };
 }
 
 export async function passwordLoginAction(
   formData: FormData
-): Promise<{ ok: boolean; error?: string; mustChangePassword?: boolean }> {
+): Promise<{ ok: boolean; error?: string; mustChangePassword?: boolean; role?: string }> {
   const parsed = passwordLoginSchema.safeParse({
     identifier: String(formData.get("identifier") ?? ""),
     password: String(formData.get("password") ?? ""),
@@ -64,9 +70,9 @@ export async function passwordLoginAction(
   await signIn(user.id, user.phone);
   // Admins seeded with an initial password must change it before proceeding.
   if (user.mustChangePassword) {
-    return { ok: true, mustChangePassword: true };
+    return { ok: true, mustChangePassword: true, role: user.role };
   }
-  return { ok: true };
+  return { ok: true, role: user.role };
 }
 
 export async function passwordRegisterAction(formData: FormData): Promise<{ ok: boolean; error?: string }> {
