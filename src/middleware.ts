@@ -1,16 +1,19 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { verifySessionTokenEdge, SESSION_COOKIE } from "@/lib/sessionTokenEdge";
 
 /**
- * Edge middleware: fast gate for /admin — must have an admin session cookie.
- * Full role verification (HMAC + DB lookup) happens server-side in
- * src/lib/admin.ts (`requireAdmin`) on every page and action.
+ * Edge middleware: fast gate for /admin — verifies the session token
+ * signature (Web Crypto HMAC-SHA256) and expiry, WITHOUT database access.
+ * Full role verification (including the sessionVersion match) happens
+ * server-side in src/lib/admin.ts (`requireAdmin`) on every page and action.
  */
-export function middleware(request: NextRequest) {
-  const token = request.cookies.get("verna_session")?.value;
-  const isSignedIn = Boolean(token && token.split(".").length === 3);
+export async function middleware(request: NextRequest) {
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const secret = process.env.AUTH_SECRET ?? "";
+  const session = await verifySessionTokenEdge(token, secret);
 
-  if (!isSignedIn) {
+  if (!session) {
     const loginUrl = new URL("/auth/login", publicOrigin(request));
     loginUrl.searchParams.set("next", request.nextUrl.pathname);
     return NextResponse.redirect(loginUrl);
