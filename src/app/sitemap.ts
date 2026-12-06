@@ -10,7 +10,9 @@ import { SITE_URL } from "@/lib/siteUrl";
 
 const BASE_URL = SITE_URL;
 
-export const revalidate = 3600; // refresh hourly
+// Generated per request so the sitemap always reflects the current database —
+// a newly added product appears without redeploying. Build never needs the DB.
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
