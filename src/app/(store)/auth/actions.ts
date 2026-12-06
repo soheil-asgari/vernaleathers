@@ -93,9 +93,15 @@ export async function passwordRegisterAction(formData: FormData): Promise<{ ok: 
 }
 
 export async function signOutAction() {
+  const store = await cookies();
+  store.delete(SESSION_COOKIE);
+  redirect("/");
+}
+
+/** Sign-out-everywhere: bump sessionVersion so every device's session is rejected. */
+export async function signOutEverywhereAction() {
   const user = await getCurrentUser();
   if (user) {
-    // Sign-out-everywhere: bump the version so every device's session dies.
     await bumpSessionVersion(user.id);
   }
   const store = await cookies();
