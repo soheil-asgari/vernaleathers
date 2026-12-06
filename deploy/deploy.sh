@@ -72,16 +72,10 @@ npx prisma migrate deploy || fail "prisma migrate deploy failed — deploy abort
 echo "==> 6/8 next build"
 npm run build  # "prisma generate && next build"
 
-# @imgly/background-removal-node is resolved at RUNTIME from
-# <standalone>/node_modules (bg-removal forks a child process that loads it
-# from an absolute path under process.cwd()). Next's file tracing does not
-# copy it into the standalone output (it is only required via a runtime env
-# path), so copy it explicitly. Its own sharp/onnxruntime native deps live
-# nested inside the package, so the whole package directory is needed.
-mkdir -p "$NEW/server/node_modules/@imgly"
-cp -r "$REPO/node_modules/@imgly/background-removal-node" "$NEW/server/node_modules/@imgly/"
-
 echo "==> 7/8 assemble release $NEW"
+# NOTE: $NEW/server must NOT exist before this copy — `cp -r src dst`
+# nests src inside dst when dst already exists, which would put server.js
+# at $NEW/server/standalone/server.js and crash the service (MODULE_NOT_FOUND).
 cp -r "$REPO/.next/standalone" "$NEW/server"
 mkdir -p "$NEW/server/.next"
 cp -r "$REPO/.next/static" "$NEW/server/.next/static"
@@ -89,6 +83,16 @@ cp -r "$REPO/public" "$NEW/server/public"
 # uploads live outside releases; link the shared dir into the served public path
 mkdir -p "$SHARED/uploads"
 ln -sfn "$SHARED/uploads" "$NEW/server/public/uploads"
+
+# @imgly/background-removal-node is resolved at RUNTIME from
+# <standalone>/node_modules (bg-removal forks a child process that loads it
+# from an absolute path under process.cwd()). Next's file tracing does not
+# copy it into the standalone output (it is only required via a runtime env
+# path), so copy it explicitly. Its own sharp/onnxruntime native deps live
+# nested inside the package, so the whole package directory is needed.
+# This must run AFTER the standalone copy above.
+mkdir -p "$NEW/server/node_modules/@imgly"
+cp -r "$REPO/node_modules/@imgly/background-removal-node" "$NEW/server/node_modules/@imgly/"
 
 chown -R "$APP_USER:$APP_USER" "$NEW"
 
