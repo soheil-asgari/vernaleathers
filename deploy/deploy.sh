@@ -88,11 +88,18 @@ ln -sfn "$SHARED/uploads" "$NEW/server/public/uploads"
 # <standalone>/node_modules (bg-removal forks a child process that loads it
 # from an absolute path under process.cwd()). Next's file tracing does not
 # copy it into the standalone output (it is only required via a runtime env
-# path), so copy it explicitly. Its own sharp/onnxruntime native deps live
-# nested inside the package, so the whole package directory is needed.
-# This must run AFTER the standalone copy above.
+# path), so copy it explicitly. Its own sharp/onnxruntime/zod live nested
+# inside the package; lodash and ndarray are hoisted peer deps required at
+# runtime by index.cjs, so they must be copied too. This must run AFTER the
+# standalone copy above.
 mkdir -p "$NEW/server/node_modules/@imgly"
 cp -r "$REPO/node_modules/@imgly/background-removal-node" "$NEW/server/node_modules/@imgly/"
+for dep in lodash ndarray; do
+  if [ -d "$REPO/node_modules/$dep" ]; then
+    rm -rf "$NEW/server/node_modules/$dep"
+    cp -r "$REPO/node_modules/$dep" "$NEW/server/node_modules/$dep"
+  fi
+done
 
 chown -R "$APP_USER:$APP_USER" "$NEW"
 
