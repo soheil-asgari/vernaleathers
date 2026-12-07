@@ -69,6 +69,9 @@ echo "==> 5/8 prisma migrate deploy"
 # Env comes from $SHARED/.env (sourced above); values are never printed.
 npx prisma migrate deploy || fail "prisma migrate deploy failed — deploy aborted, current release untouched"
 
+echo "==> 5.5/8 seed blog posts (idempotent; ensures new content migrations ship with data)"
+(cd "$REPO" && npx tsx prisma/seed-blog.ts) || echo "WARNING: blog seed failed — continuing (non-blocking)" >&2
+
 echo "==> 6/8 next build"
 npm run build  # "prisma generate && next build"
 
