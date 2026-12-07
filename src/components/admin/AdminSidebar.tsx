@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Settings,
   FileText,
+  Newspaper,
   ChevronLeft,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -37,6 +38,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/discounts", label: "تخفیف‌ها", icon: TicketPercent },
   { href: "/admin/reports", label: "گزارش‌ها", icon: BarChart3 },
   { href: "/admin/pages", label: "صفحات", icon: FileText },
+  { href: "/admin/blog", label: "وبلاگ", icon: Newspaper },
   { href: "/admin/import", label: "ورود اطلاعات از اکسل", icon: FileSpreadsheet },
   { href: "/admin/admins", label: "مدیران", icon: ShieldCheck },
   { href: "/admin/settings", label: "تنظیمات", icon: Settings },

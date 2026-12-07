@@ -8,6 +8,7 @@ const quickLinks = [
   { href: "/products", label: "همه محصولات" },
   { href: "/men", label: "کیف مردانه" },
   { href: "/women", label: "کیف زنانه" },
+  { href: "/blog", label: "وبلاگ" },
   { href: "/about", label: "درباره ما" },
   { href: "/contact", label: "تماس با ما" },
 ];
