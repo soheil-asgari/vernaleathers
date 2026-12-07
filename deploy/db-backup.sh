@@ -8,7 +8,7 @@ set -euo pipefail
 
 SHARED=/var/www/verna/shared
 BACKUPS=$SHARED/backups
-LOG=/var/log/verna-backup.log
+LOG=$BACKUPS/backup.log
 KEEP=7
 
 [ -f "$SHARED/.env" ] || { echo "db-backup FAILED: $SHARED/.env not found" >&2; exit 1; }
@@ -19,6 +19,11 @@ set -a; source "$SHARED/.env"; set +a
 [ -n "${DATABASE_URL:-}" ] || { echo "db-backup FAILED: DATABASE_URL is empty" >&2; exit 1; }
 
 mkdir -p "$BACKUPS"
+# When the nightly root cron creates the backups dir, hand it to the deploy
+# user so the script stays runnable from both contexts.
+if [ "$(id -u)" -eq 0 ]; then
+  chown -R deploy:deploy "$BACKUPS"
+fi
 STAMP=$(date +%Y%m%d-%H%M%S)
 OUT=$BACKUPS/db-$STAMP.sql.gz
 
