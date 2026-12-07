@@ -88,18 +88,21 @@ ln -sfn "$SHARED/uploads" "$NEW/server/public/uploads"
 # <standalone>/node_modules (bg-removal forks a child process that loads it
 # from an absolute path under process.cwd()). Next's file tracing does not
 # copy it into the standalone output (it is only required via a runtime env
-# path), so copy it explicitly. Its own sharp/onnxruntime/zod live nested
-# inside the package; lodash and ndarray are hoisted peer deps required at
-# runtime by index.cjs, so they must be copied too. This must run AFTER the
-# standalone copy above.
-mkdir -p "$NEW/server/node_modules/@imgly"
-cp -r "$REPO/node_modules/@imgly/background-removal-node" "$NEW/server/node_modules/@imgly/"
-for dep in lodash ndarray; do
-  if [ -d "$REPO/node_modules/$dep" ]; then
-    rm -rf "$NEW/server/node_modules/$dep"
-    cp -r "$REPO/node_modules/$dep" "$NEW/server/node_modules/$dep"
-  fi
-done
+# path), so copy it explicitly — together with the FULL closure of its
+# runtime dependencies (lodash, ndarray, onnxruntime-node, tar, and their
+# own transitive deps). Copying only the package itself fails at runtime
+# with MODULE_NOT_FOUND for hoisted peer deps. This must run AFTER the
+# standalone copy above. The closure is computed by following package.json
+# "dependencies" with node's resolution rules, including nested
+# node_modules inside each package.
+node "$REPO/scripts/imgly-deps.cjs" "$REPO" > /tmp/verna-imgly-deps.txt
+while IFS= read -r rel; do
+  p="${rel#node_modules/}"
+  mkdir -p "$NEW/server/node_modules/$(dirname "$p")"
+  rm -rf "$NEW/server/node_modules/$p"
+  cp -r "$REPO/node_modules/$p" "$NEW/server/node_modules/$p"
+done < /tmp/verna-imgly-deps.txt
+rm -f /tmp/verna-imgly-deps.txt
 
 chown -R "$APP_USER:$APP_USER" "$NEW"
 
