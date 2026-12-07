@@ -15,8 +15,12 @@ interface PostSeed {
   publishedOffsetDays: number;
 }
 
-const P = (slug: string, name: string) =>
-  `<a href="/product/${slug}">${name}</a>`;
+// Product links target catalog pages (/men, /women) rather than individual
+// product slugs: the seeded product slugs only exist in dev, while production
+// products are managed in the admin panel with their own slugs. Category
+// pages always exist, so the internal links never 404.
+const P = (_slug: string, name: string) =>
+  `<a href="/products">${name}</a>`;
 const B = (slug: string, title: string) =>
   `<a href="/blog/${slug}">${title}</a>`;
 
