@@ -36,12 +36,30 @@ const organizationJsonLd = {
   logo: `${SITE_URL}/logo.jpeg`,
 };
 
+// WebSite + SearchAction: enables sitelinks search box in Google results.
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "ورنا",
+  url: SITE_URL,
+  inLanguage: "fa-IR",
+  potentialAction: {
+    "@type": "SearchAction",
+    target: {
+      "@type": "EntryPoint",
+      urlTemplate: `${SITE_URL}/products?q={search_term_string}`,
+    },
+    "query-input": "required name=search_term_string",
+  },
+};
+
 export default async function HomePage() {
   // Homepage hero copy is admin-editable (falls back to built-in defaults).
   const settings = await getSettings();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
       <Hero title={settings.heroTitle} subtitle={settings.heroSubtitle} />
       <CategoryTiles />
       <FeaturedCarouselServer />
